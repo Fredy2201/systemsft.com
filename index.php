@@ -138,7 +138,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     <div id="moduleIsem">
 
       <!-- VISTA 1: DIRECTORIO DE PERSONAL EN FORMATO MATRIZ -->
-      <div id="directoryView">
+      <div id="directoryView" class="container-xxl px-0">
         <div class="row g-3 mb-4">
           <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-primary border-4 stat-card" onclick="filtrarPorTarjeta('')">
@@ -207,11 +207,11 @@ if (!isset($_SESSION['usuario_dni'])) {
             <div class="row g-3 align-items-end">
               <div class="col-12 col-lg-6">
                 <label for="searchInput" class="form-label fw-semibold small text-secondary">
-                  Buscar Trabajador por DNI, Apellidos, Cargo o Área / Servicio
+                  Buscar Trabajador por DNI, Apellidos o Cargo
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 48536956, YSTAY, AYUDANTE MECANICO..." autocomplete="off" />
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA, MECANICO..." autocomplete="off" />
                 </div>
               </div>
 
@@ -255,17 +255,15 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Tabla Matriz de Trabajadores -->
+        <!-- Tabla Matriz Compacta (Sin Cargo ni Área para visualizar todo completo) -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead class="matrix-thead">
                 <tr>
                   <th class="ps-3 text-center" style="width: 55px;">N.°</th>
-                  <th>DNI</th>
+                  <th style="width: 105px;">DNI</th>
                   <th>Trabajador</th>
-                  <th>Cargo</th>
-                  <th>Área / Servicio</th>
                   <th class="text-center">Inducción</th>
                   <th class="text-center">
                     <i class="bi bi-ladder matrix-icon"></i>
@@ -291,7 +289,7 @@ if (!isset($_SESSION['usuario_dni'])) {
               </thead>
               <tbody id="workersTableBody" class="small bg-white">
                 <tr>
-                  <td colspan="11" class="text-center py-5 text-muted">
+                  <td colspan="9" class="text-center py-5 text-muted">
                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                     Cargando matriz de personal...
                   </td>
@@ -965,14 +963,11 @@ if (!isset($_SESSION['usuario_dni'])) {
         });
         missingCourses.sort((a, b) => a.label.localeCompare(b.label));
 
-        const areaServicio = p.especialidad || p.linea || (p.ot && p.ot !== "0" ? `OT ${p.ot}` : "Servicios Generales");
-
         return {
           ...w,
           cargo: p.cargo || "",
           especialidad: p.especialidad || "",
           linea: p.linea || "",
-          areaServicio,
           ot: p.ot || "",
           celular: p.celular || "",
           sangre: p.sangre || "",
@@ -1034,8 +1029,7 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (!query) return true;
         return w.dni.includes(query) ||
                normalizeText(w.nombre).includes(query) ||
-               normalizeText(w.cargo).includes(query) ||
-               normalizeText(w.areaServicio).includes(query);
+               normalizeText(w.cargo).includes(query);
       });
 
       updateDirectoryKPIs(filtered);
@@ -1044,7 +1038,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (filtered.length === 0) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="11" class="text-center py-5 text-muted">
+            <td colspan="9" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-3 d-block mb-2"></i>
               No se encontraron trabajadores con los filtros seleccionados.
             </td>
@@ -1059,8 +1053,6 @@ if (!isset($_SESSION['usuario_dni'])) {
             <td class="ps-3 text-center text-secondary fw-medium">${index + 1}</td>
             <td class="font-monospace text-dark">${w.dni}</td>
             <td class="fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
-            <td class="text-secondary text-nowrap">${w.cargo ? formatTitleCase(w.cargo) : "-"}</td>
-            <td class="text-secondary text-nowrap">${formatTitleCase(w.areaServicio)}</td>
             ${renderMatrixCourseCell(cols.induccion, false, true)}
             ${renderMatrixCourseCell(cols.altura, true, false)}
             ${renderMatrixCourseCell(cols.ec, true, false)}
@@ -1502,7 +1494,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       } catch (err) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="11" class="text-center py-4 text-danger">
+            <td colspan="9" class="text-center py-4 text-danger">
               <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
             </td>
           </tr>`;
