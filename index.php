@@ -732,6 +732,38 @@ if (!isset($_SESSION['usuario_dni'])) {
       return 0;
     }
 
+    function resolverVencimientoIsem(record) {
+      if (record.vi && record.v && record.m) {
+        return { m: record.m, v: record.v, vi: record.vi };
+      }
+
+      const meses = Number(record.m) || 12;
+
+      if (!record.f) {
+        return { m: meses, v: "-", vi: "" };
+      }
+
+      const parts = record.f.split("-");
+      if (parts.length !== 3) {
+        return { m: meses, v: "-", vi: "" };
+      }
+
+      const dia = Number(parts[0]);
+      const mes = Number(parts[1]) - 1;
+      const anio = Number(parts[2]);
+
+      const fechaVenc = new Date(anio, mes + meses, dia);
+      const yyyy = fechaVenc.getFullYear();
+      const mm = String(fechaVenc.getMonth() + 1).padStart(2, "0");
+      const dd = String(fechaVenc.getDate()).padStart(2, "0");
+
+      return {
+        m: meses,
+        v: `${dd}-${mm}-${yyyy}`,
+        vi: `${yyyy}-${mm}-${dd}`
+      };
+    }
+
     function calcularEstado(vencIso) {
       if (!vencIso) {
         return { code: "SIN_FECHA", label: "Sin fecha", badgeClass: "bg-secondary-subtle text-secondary", dias: null };
@@ -1382,12 +1414,18 @@ if (!isset($_SESSION['usuario_dni'])) {
         const data = await res.json();
 
         personalMap = data.personal_map || {};
-        rawRecords = (data.registros || []).map(r => ({
-          ...r,
-          _estado: calcularEstado(r.vi),
-          _family: getCourseFamily(r.t),
-          _ts: parseFechaToTimestamp(r.f)
-        }));
+        rawRecords = (data.registros || []).map(r => {
+          const vencInfo = resolverVencimientoIsem(r);
+          return {
+            ...r,
+            m: vencInfo.m,
+            v: vencInfo.v,
+            vi: vencInfo.vi,
+            _estado: calcularEstado(vencInfo.vi),
+            _family: getCourseFamily(r.t),
+            _ts: parseFechaToTimestamp(r.f)
+          };
+        });
 
         document.getElementById("badgeUpdate").innerHTML = `<i class="bi bi-clock-history"></i> Actualizado: ${data.actualizado || "OK"}`;
 
