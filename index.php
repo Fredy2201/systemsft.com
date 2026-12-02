@@ -39,7 +39,6 @@ if (!isset($_SESSION['usuario_dni'])) {
     .stat-card:hover { transform: translateY(-2px); box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.08) !important; }
     .worker-row { cursor: pointer; transition: background-color 0.12s ease; }
     .pdf-frame { width: 100%; height: 75vh; border: none; background: #1e293b; }
-    .worker-avatar-sm { width: 42px; height: 42px; object-fit: cover; cursor: pointer; }
     .worker-avatar-lg { width: 84px; height: 84px; object-fit: cover; cursor: pointer; }
     .missing-course-card { border-left: 3px solid #94a3b8; background-color: #f8fafc; transition: all 0.15s ease; }
     .missing-course-card:hover { background-color: #ffffff; border-left-color: #0d6efd; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
@@ -47,6 +46,46 @@ if (!isset($_SESSION['usuario_dni'])) {
     .nav-module-btn.active { background-color: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.4); }
     .nav-module-btn:not(.active) { color: #cbd5e1; background-color: rgba(255,255,255,0.07); }
     .nav-module-btn:not(.active):hover { color: #fff; background-color: rgba(255,255,255,0.15); }
+
+    /* Estilos de Matriz tipo Cuadro de Control */
+    .matrix-thead th {
+      background-color: #f5dde4 !important;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.78rem;
+      border-bottom: 2px solid #e5c3ce;
+      white-space: nowrap;
+      padding-top: 0.65rem;
+      padding-bottom: 0.65rem;
+    }
+    .matrix-icon {
+      color: #b91c48;
+      font-size: 1rem;
+      display: block;
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+    .matrix-status-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 0.68rem;
+      color: #fff;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    .matrix-dot-vigente { background-color: #16a34a; }
+    .matrix-dot-porvencer { background-color: #f59e0b; }
+    .matrix-dot-vencido { background-color: #dc2626; }
+    .matrix-cell-date {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #334155;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -91,14 +130,14 @@ if (!isset($_SESSION['usuario_dni'])) {
     </div>
   </nav>
 
-  <main class="container py-4">
+  <main class="container-fluid px-3 px-xl-4 py-4">
 
     <!-- =================================================================== -->
-    <!-- MÓDULO 1: CERTIFICADOS ISEM (DIRECTORIO + FICHA + FALTANTES)        -->
+    <!-- MÓDULO 1: CERTIFICADOS ISEM (MATRIZ + FICHA + FALTANTES)            -->
     <!-- =================================================================== -->
     <div id="moduleIsem">
 
-      <!-- VISTA 1: DIRECTORIO DE PERSONAL -->
+      <!-- VISTA 1: DIRECTORIO DE PERSONAL EN FORMATO MATRIZ -->
       <div id="directoryView">
         <div class="row g-3 mb-4">
           <div class="col-6 col-lg-3">
@@ -168,11 +207,11 @@ if (!isset($_SESSION['usuario_dni'])) {
             <div class="row g-3 align-items-end">
               <div class="col-12 col-lg-6">
                 <label for="searchInput" class="form-label fw-semibold small text-secondary">
-                  Buscar Trabajador por DNI, Apellidos o Cargo
+                  Buscar Trabajador por DNI, Apellidos, Cargo o Área / Servicio
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 04207095, PAICO, SUPERVISOR..." autocomplete="off" />
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 48536956, YSTAY, AYUDANTE MECANICO..." autocomplete="off" />
                 </div>
               </div>
 
@@ -205,31 +244,56 @@ if (!isset($_SESSION['usuario_dni'])) {
                   Mostrar solo personal vigente en Tareo (<code>VIGENCIA = SI</code>)
                 </label>
               </div>
-              <small class="text-muted">
-                <i class="bi bi-hand-index-thumb me-1"></i>Haz clic sobre un trabajador para ver sus capacitaciones y cursos faltantes
-              </small>
+
+              <div class="d-flex align-items-center gap-3 flex-wrap small text-muted">
+                <span><span class="matrix-status-dot matrix-dot-vigente me-1"><i class="bi bi-check"></i></span>Vigente</span>
+                <span><span class="matrix-status-dot matrix-dot-porvencer me-1"><i class="bi bi-exclamation"></i></span>Por vencer (≤30d)</span>
+                <span><span class="matrix-status-dot matrix-dot-vencido me-1"><i class="bi bi-x"></i></span>Vencido</span>
+                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver ficha y PDFs</span>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Tabla de Trabajadores -->
+        <!-- Tabla Matriz de Trabajadores -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light text-uppercase small text-secondary">
+              <thead class="matrix-thead">
                 <tr>
-                  <th class="ps-3">DNI</th>
-                  <th>Trabajador / Cargo</th>
-                  <th>Estado de Capacitaciones</th>
-                  <th class="text-center">Cobertura Catálogo</th>
-                  <th class="text-end pe-3">Acción</th>
+                  <th class="ps-3 text-center" style="width: 55px;">N.°</th>
+                  <th>DNI</th>
+                  <th>Trabajador</th>
+                  <th>Cargo</th>
+                  <th>Área / Servicio</th>
+                  <th class="text-center">Inducción</th>
+                  <th class="text-center">
+                    <i class="bi bi-ladder matrix-icon"></i>
+                    Altura
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-shield-plus matrix-icon"></i>
+                    EC
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-lock-fill matrix-icon"></i>
+                    LOTOTO
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-fire matrix-icon"></i>
+                    Caliente
+                  </th>
+                  <th class="text-center pe-3">
+                    <i class="bi bi-diagram-2-fill matrix-icon"></i>
+                    Izaje
+                  </th>
                 </tr>
               </thead>
-              <tbody id="workersTableBody" class="small">
+              <tbody id="workersTableBody" class="small bg-white">
                 <tr>
-                  <td colspan="5" class="text-center py-5 text-muted">
+                  <td colspan="11" class="text-center py-5 text-muted">
                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    Cargando directorio de personal...
+                    Cargando matriz de personal...
                   </td>
                 </tr>
               </tbody>
@@ -244,10 +308,10 @@ if (!isset($_SESSION['usuario_dni'])) {
       </div>
 
       <!-- VISTA 2: PERFIL INDIVIDUAL DEL TRABAJADOR -->
-      <div id="workerDetailView" class="d-none">
+      <div id="workerDetailView" class="container d-none">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <button type="button" class="btn btn-outline-dark btn-sm fw-semibold rounded-pill px-3" onclick="volverAlListado()">
-            <i class="bi bi-arrow-left me-1"></i>Volver al listado de personal
+            <i class="bi bi-arrow-left me-1"></i>Volver a la matriz de personal
           </button>
 
           <div class="form-check form-switch">
@@ -343,7 +407,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     <!-- =================================================================== -->
     <!-- MÓDULO 2: CAPACITACIONES INDUSTRY / ADMINISTRACIÓN (SHAREPOINT)     -->
     <!-- =================================================================== -->
-    <div id="moduleIndustry" class="d-none">
+    <div id="moduleIndustry" class="container d-none">
 
       <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
         <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -593,6 +657,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     const BASE_URL = "https://systemsft.com/CERTIFICADOS%20ISEM/";
     const PHOTO_BASE_URL = "FOTOGRAFIAS/";
     const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG"];
+    const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
     let rawRecords = [];
     let personalMap = {};
@@ -650,16 +715,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       return `${BASE_URL}${encodeURIComponent(dni)}/${encodeURIComponent(filename)}`;
     }
 
-    function escapeHtmlAttr(str) {
-      return (str || "")
-        .toString()
-        .replace(/\u0026/g, "\u0026amp;")
-        .replace(/\u0022/g, "\u0026quot;")
-        .replace(/\u0027/g, "\u0026#39;")
-        .replace(/\u003C/g, "\u0026lt;")
-        .replace(/\u003E/g, "\u0026gt;");
-    }
-
     function handlePhotoError(imgEl, dni) {
       const idx = Number(imgEl.dataset.extIdx || 0) + 1;
       if (idx < PHOTO_EXTENSIONS.length) {
@@ -702,6 +757,27 @@ if (!isset($_SESSION['usuario_dni'])) {
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase();
+    }
+
+    function formatTitleCase(str) {
+      if (!str) return "";
+      return str
+        .toLowerCase()
+        .split(" ")
+        .filter(Boolean)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+    }
+
+    function formatMatrixDate(fechaStr, fullYear = false) {
+      if (!fechaStr || fechaStr === "-") return "";
+      const parts = fechaStr.split("-");
+      if (parts.length !== 3) return fechaStr;
+      const dd = parts[0].padStart(2, "0");
+      const mmIdx = Number(parts[1]) - 1;
+      const mes = MESES_CORTOS[mmIdx] || parts[1];
+      const yy = fullYear ? parts[2] : parts[2].slice(-2);
+      return `${dd}-${mes}-${yy}`;
     }
 
     function getCourseFamily(courseName) {
@@ -811,6 +887,34 @@ if (!isset($_SESSION['usuario_dni'])) {
       return Array.from(latestMap.values());
     }
 
+    function getMatrixCourseForWorker(courses, keywords) {
+      return courses.find(c => {
+        const fam = c._family;
+        return keywords.some(kw => fam.includes(kw));
+      }) || null;
+    }
+
+    function renderMatrixCourseCell(course, showDot = true, fullYear = false) {
+      if (!course) {
+        return `<td class="text-center text-muted">-</td>`;
+      }
+      const dateText = formatMatrixDate(course.v || course.f, fullYear);
+      if (!showDot) {
+        return `<td class="text-center matrix-cell-date">${dateText}</td>`;
+      }
+
+      let dotHtml = "";
+      if (course._estado.code === "VIGENTE") {
+        dotHtml = `<span class="matrix-status-dot matrix-dot-vigente" title="${course._estado.label}"><i class="bi bi-check-lg"></i></span>`;
+      } else if (course._estado.code === "POR_VENCER") {
+        dotHtml = `<span class="matrix-status-dot matrix-dot-porvencer" title="${course._estado.label}"><i class="bi bi-exclamation-lg"></i></span>`;
+      } else if (course._estado.code === "VENCIDO") {
+        dotHtml = `<span class="matrix-status-dot matrix-dot-vencido" title="${course._estado.label}"><i class="bi bi-x-lg"></i></span>`;
+      }
+
+      return `<td class="text-center matrix-cell-date">${dateText}${dotHtml}</td>`;
+    }
+
     function buildWorkersAndCatalog() {
       catalogFamilies.clear();
       rawRecords.forEach(r => {
@@ -861,11 +965,14 @@ if (!isset($_SESSION['usuario_dni'])) {
         });
         missingCourses.sort((a, b) => a.label.localeCompare(b.label));
 
+        const areaServicio = p.especialidad || p.linea || (p.ot && p.ot !== "0" ? `OT ${p.ot}` : "Servicios Generales");
+
         return {
           ...w,
           cargo: p.cargo || "",
           especialidad: p.especialidad || "",
           linea: p.linea || "",
+          areaServicio,
           ot: p.ot || "",
           celular: p.celular || "",
           sangre: p.sangre || "",
@@ -875,7 +982,15 @@ if (!isset($_SESSION['usuario_dni'])) {
           vencidosCount: venc,
           completedFamiliesCount: completedFamilies.size,
           totalCatalogCount,
-          missingCourses
+          missingCourses,
+          matrixCols: {
+            induccion: getMatrixCourseForWorker(w.latestCourses, ["induccion"]),
+            altura: getMatrixCourseForWorker(w.latestCourses, ["altura"]),
+            ec: getMatrixCourseForWorker(w.latestCourses, ["confinado"]),
+            lototo: getMatrixCourseForWorker(w.latestCourses, ["aislamiento", "lototo", "bloqueo"]),
+            caliente: getMatrixCourseForWorker(w.latestCourses, ["caliente"]),
+            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje"])
+          }
         };
       }).sort((a, b) => a.nombre.localeCompare(b.nombre));
 
@@ -919,7 +1034,8 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (!query) return true;
         return w.dni.includes(query) ||
                normalizeText(w.nombre).includes(query) ||
-               normalizeText(w.cargo).includes(query);
+               normalizeText(w.cargo).includes(query) ||
+               normalizeText(w.areaServicio).includes(query);
       });
 
       updateDirectoryKPIs(filtered);
@@ -928,7 +1044,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (filtered.length === 0) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="5" class="text-center py-5 text-muted">
+            <td colspan="11" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-3 d-block mb-2"></i>
               No se encontraron trabajadores con los filtros seleccionados.
             </td>
@@ -936,69 +1052,21 @@ if (!isset($_SESSION['usuario_dni'])) {
         return;
       }
 
-      workersTableBody.innerHTML = filtered.map(w => {
-        const knownNoPhoto = resolvedPhotoCache[w.dni] === null;
-        const initialSrc = knownNoPhoto ? "" : getInitialPhotoSrc(w.dni);
-        const safeNameAttr = escapeHtmlAttr(w.nombre);
-        const pct = w.totalCatalogCount > 0
-          ? Math.round((w.completedFamiliesCount / w.totalCatalogCount) * 100)
-          : 0;
-
+      workersTableBody.innerHTML = filtered.map((w, index) => {
+        const cols = w.matrixCols;
         return `
-          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')">
-            <td class="ps-3">
-              <span class="badge bg-light text-dark border font-monospace">${w.dni}</span>
-            </td>
-            <td>
-              <div class="d-flex align-items-center gap-2">
-                ${knownNoPhoto ? "" : `
-                  <img src="${initialSrc}" data-ext-idx="0" alt=""
-                       data-dni="${w.dni}" data-nombre="${safeNameAttr}"
-                       class="rounded-circle border worker-avatar-sm flex-shrink-0 d-none"
-                       onload="handlePhotoLoad(this, this.dataset.dni)"
-                       onerror="handlePhotoError(this, this.dataset.dni)"
-                       onclick="event.stopPropagation(); openPhotoModal(this.dataset.dni, this.dataset.nombre, this.src)"
-                       title="Ampliar foto">
-                `}
-                <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width: 42px; height: 42px;">
-                  <i class="bi bi-person-fill fs-5"></i>
-                </div>
-                <div>
-                  <div class="fw-bold text-dark">${w.nombre}</div>
-                  <small class="text-muted">${w.cargo || "Cargo no registrado en Tareo"}</small>
-                </div>
-              </div>
-            </td>
-            <td>
-              <div class="d-flex flex-wrap gap-1">
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
-                  ${w.vigentesCount} Vigente(s)
-                </span>
-                ${w.porVencerCount > 0 ? `
-                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill">
-                    ${w.porVencerCount} Por vencer
-                  </span>` : ""}
-                ${w.vencidosCount > 0 ? `
-                  <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">
-                    ${w.vencidosCount} Vencido(s)
-                  </span>` : ""}
-              </div>
-            </td>
-            <td class="text-center" style="min-width: 150px;">
-              <div class="small fw-semibold text-dark mb-1">
-                ${w.completedFamiliesCount} / ${w.totalCatalogCount} cursos
-                <span class="text-muted fw-normal">(${w.missingCourses.length} faltantes)</span>
-              </div>
-              <div class="progress" style="height: 6px;">
-                <div class="progress-bar ${pct === 100 ? 'bg-success' : 'bg-primary'}" style="width: ${pct}%"></div>
-              </div>
-            </td>
-            <td class="text-end pe-3 text-nowrap">
-              <button type="button" class="btn btn-primary btn-sm fw-semibold rounded-pill px-3">
-                Ver Ficha <i class="bi bi-chevron-right ms-1"></i>
-              </button>
-            </td>
+          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="Clic para abrir ficha completa y PDFs">
+            <td class="ps-3 text-center text-secondary fw-medium">${index + 1}</td>
+            <td class="font-monospace text-dark">${w.dni}</td>
+            <td class="fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
+            <td class="text-secondary text-nowrap">${w.cargo ? formatTitleCase(w.cargo) : "-"}</td>
+            <td class="text-secondary text-nowrap">${formatTitleCase(w.areaServicio)}</td>
+            ${renderMatrixCourseCell(cols.induccion, false, true)}
+            ${renderMatrixCourseCell(cols.altura, true, false)}
+            ${renderMatrixCourseCell(cols.ec, true, false)}
+            ${renderMatrixCourseCell(cols.lototo, true, false)}
+            ${renderMatrixCourseCell(cols.caliente, true, false)}
+            ${renderMatrixCourseCell(cols.izaje, true, false)}
           </tr>
         `;
       }).join("");
@@ -1434,7 +1502,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       } catch (err) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="5" class="text-center py-4 text-danger">
+            <td colspan="11" class="text-center py-4 text-danger">
               <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
             </td>
           </tr>`;
