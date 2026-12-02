@@ -67,6 +67,13 @@ if (!isset($_SESSION['usuario_dni'])) {
       line-height: 1.1;
       margin-bottom: 2px;
     }
+    .matrix-svg-icon {
+      display: block;
+      width: 19px;
+      height: 16px;
+      margin: 0 auto 2px auto;
+      color: #b91c48;
+    }
     .matrix-status-dot {
       display: inline-flex;
       align-items: center;
@@ -282,8 +289,12 @@ if (!isset($_SESSION['usuario_dni'])) {
                     Altura
                   </th>
                   <th class="text-center">
-                    <i class="bi bi-shield-plus matrix-icon"></i>
-                    EC
+                    <svg class="matrix-svg-icon" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2 17.5h20"/>
+                      <path d="M3.5 17.5c0.4-3 1.2-4.5 2.5-5.5 0.9-0.7 1.1-2.5 1.7-4.5 0.6-1.8 1.8-2.8 3.1-4.2 0.7-0.7 1.7-0.7 2.4 0 1.3 1.4 2.5 2.4 3.1 4.2 0.6 2 0.8 3.8 1.7 4.5 1.3 1 2.1 2.5 2.5 5.5"/>
+                      <path d="M8.8 17.5v-4.2a3.2 3.2 0 0 1 6.4 0v4.2"/>
+                    </svg>
+                    E. Confin.
                   </th>
                   <th class="text-center">
                     <i class="bi bi-fire matrix-icon"></i>
@@ -828,11 +839,16 @@ if (!isset($_SESSION['usuario_dni'])) {
     }
 
     function resolverVencimientoIsem(record) {
-      if (record.vi && record.v && record.m) {
+      const nombreNorm = normalizeText(record.t);
+      const esInduccionGeneral =
+        nombreNorm.includes("induccion general") ||
+        nombreNorm.includes("seguridad y salud en el trabajo");
+
+      const meses = esInduccionGeneral ? 24 : (Number(record.m) || 12);
+
+      if (!esInduccionGeneral && record.vi && record.v && record.m) {
         return { m: record.m, v: record.v, vi: record.vi };
       }
-
-      const meses = Number(record.m) || 12;
 
       if (!record.f) {
         return { m: meses, v: "-", vi: "" };
