@@ -133,7 +133,7 @@ if (!isset($_SESSION['usuario_dni'])) {
   <main class="container-fluid px-3 px-xl-4 py-4">
 
     <!-- =================================================================== -->
-    <!-- MÓDULO 1: CERTIFICADOS ISEM (MATRIZ + FICHA + FALTANTES)            -->
+    <!-- MÓDULO 1: CERTIFICADOS ISEM + EMO (MATRIZ + FICHA + FALTANTES)      -->
     <!-- =================================================================== -->
     <div id="moduleIsem">
 
@@ -211,7 +211,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA, MECANICO..." autocomplete="off" />
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 48536956, YSTAY, MECANICO..." autocomplete="off" />
                 </div>
               </div>
 
@@ -224,6 +224,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                   <option value="ALL_VIGENTE">100% al día (Sin vencidos ni por vencer)</option>
                   <option value="HAS_POR_VENCER">Con cursos por vencer (≤30d)</option>
                   <option value="HAS_VENCIDO">Con cursos vencidos</option>
+                  <option value="HAS_EMO_VENCIDO">Con EMO vencido o por vencer</option>
                   <option value="HAS_MISSING">Con capacitaciones faltantes del catálogo</option>
                 </select>
               </div>
@@ -255,15 +256,19 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Tabla Matriz Compacta (Sin Cargo ni Área para visualizar todo completo) -->
+        <!-- Tabla Matriz Compacta (10 columnas incluyendo EMO) -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead class="matrix-thead">
                 <tr>
-                  <th class="ps-3 text-center" style="width: 55px;">N.°</th>
-                  <th style="width: 105px;">DNI</th>
+                  <th class="ps-3 text-center" style="width: 50px;">N.°</th>
+                  <th style="width: 98px;">DNI</th>
                   <th>Trabajador</th>
+                  <th class="text-center">
+                    <i class="bi bi-heart-pulse-fill matrix-icon"></i>
+                    EMO (Venc.)
+                  </th>
                   <th class="text-center">Inducción</th>
                   <th class="text-center">
                     <i class="bi bi-ladder matrix-icon"></i>
@@ -289,9 +294,9 @@ if (!isset($_SESSION['usuario_dni'])) {
               </thead>
               <tbody id="workersTableBody" class="small bg-white">
                 <tr>
-                  <td colspan="9" class="text-center py-5 text-muted">
+                  <td colspan="10" class="text-center py-5 text-muted">
                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    Cargando matriz de personal...
+                    Cargando matriz de personal y EMO...
                   </td>
                 </tr>
               </tbody>
@@ -659,6 +664,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     let rawRecords = [];
     let personalMap = {};
+    let emoMap = {};
     let workersList = [];
     let catalogFamilies = new Map();
     let selectedWorkerDni = null;
@@ -892,6 +898,29 @@ if (!isset($_SESSION['usuario_dni'])) {
       }) || null;
     }
 
+    function renderDotByEstado(estado) {
+      if (!estado) return "";
+      if (estado.code === "VIGENTE") {
+        return `<span class="matrix-status-dot matrix-dot-vigente" title="${estado.label}"><i class="bi bi-check-lg"></i></span>`;
+      }
+      if (estado.code === "POR_VENCER") {
+        return `<span class="matrix-status-dot matrix-dot-porvencer" title="${estado.label}"><i class="bi bi-exclamation-lg"></i></span>`;
+      }
+      if (estado.code === "VENCIDO") {
+        return `<span class="matrix-status-dot matrix-dot-vencido" title="${estado.label}"><i class="bi bi-x-lg"></i></span>`;
+      }
+      return "";
+    }
+
+    function renderMatrixEmoCell(emoInfo) {
+      if (!emoInfo || !emoInfo.venc) {
+        return `<td class="text-center text-muted">-</td>`;
+      }
+      const dotHtml = renderDotByEstado(emoInfo._estado);
+      const tooltip = `EMO (${emoInfo.tipo || "Examen"}) • Emisión: ${emoInfo.emision} • Vence: ${emoInfo.venc} (${emoInfo._estado.label})`;
+      return `<td class="text-center matrix-cell-date" title="${tooltip}">${emoInfo.venc}${dotHtml}</td>`;
+    }
+
     function renderMatrixCourseCell(course, showDot = true, fullYear = false) {
       if (!course) {
         return `<td class="text-center text-muted">-</td>`;
@@ -900,17 +929,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (!showDot) {
         return `<td class="text-center matrix-cell-date">${dateText}</td>`;
       }
-
-      let dotHtml = "";
-      if (course._estado.code === "VIGENTE") {
-        dotHtml = `<span class="matrix-status-dot matrix-dot-vigente" title="${course._estado.label}"><i class="bi bi-check-lg"></i></span>`;
-      } else if (course._estado.code === "POR_VENCER") {
-        dotHtml = `<span class="matrix-status-dot matrix-dot-porvencer" title="${course._estado.label}"><i class="bi bi-exclamation-lg"></i></span>`;
-      } else if (course._estado.code === "VENCIDO") {
-        dotHtml = `<span class="matrix-status-dot matrix-dot-vencido" title="${course._estado.label}"><i class="bi bi-x-lg"></i></span>`;
-      }
-
-      return `<td class="text-center matrix-cell-date">${dateText}${dotHtml}</td>`;
+      return `<td class="text-center matrix-cell-date">${dateText}${renderDotByEstado(course._estado)}</td>`;
     }
 
     function buildWorkersAndCatalog() {
@@ -950,6 +969,11 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       workersList = Array.from(byDni.values()).map(w => {
         const p = personalMap[w.dni] || {};
+        const rawEmo = emoMap[w.dni] || null;
+        const emoInfo = rawEmo
+          ? { ...rawEmo, _estado: calcularEstado(rawEmo.vencIso) }
+          : null;
+
         const vig = w.latestCourses.filter(c => c._estado.code === "VIGENTE").length;
         const porV = w.latestCourses.filter(c => c._estado.code === "POR_VENCER").length;
         const venc = w.latestCourses.filter(c => c._estado.code === "VENCIDO").length;
@@ -965,6 +989,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
         return {
           ...w,
+          emo: emoInfo,
           cargo: p.cargo || "",
           especialidad: p.especialidad || "",
           linea: p.linea || "",
@@ -989,8 +1014,9 @@ if (!isset($_SESSION['usuario_dni'])) {
         };
       }).sort((a, b) => a.nombre.localeCompare(b.nombre));
 
+      const emoCount = Object.keys(emoMap).length;
       document.getElementById("catalogInfoNote").textContent =
-        `Catálogo ISEM detectado: ${totalCatalogCount} capacitaciones distintas.`;
+        `Catálogo ISEM: ${totalCatalogCount} capacitaciones • Base EMO cargada: ${emoCount} trabajadores.`;
     }
 
     function updateDirectoryKPIs(filteredWorkers) {
@@ -1024,6 +1050,7 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (statusMode === "ALL_VIGENTE" && (w.vencidosCount > 0 || w.porVencerCount > 0)) return false;
         if (statusMode === "HAS_POR_VENCER" && w.porVencerCount === 0) return false;
         if (statusMode === "HAS_VENCIDO" && w.vencidosCount === 0) return false;
+        if (statusMode === "HAS_EMO_VENCIDO" && (!w.emo || (w.emo._estado.code !== "VENCIDO" && w.emo._estado.code !== "POR_VENCER"))) return false;
         if (statusMode === "HAS_MISSING" && w.missingCourses.length === 0) return false;
 
         if (!query) return true;
@@ -1038,7 +1065,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (filtered.length === 0) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="9" class="text-center py-5 text-muted">
+            <td colspan="10" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-3 d-block mb-2"></i>
               No se encontraron trabajadores con los filtros seleccionados.
             </td>
@@ -1053,6 +1080,7 @@ if (!isset($_SESSION['usuario_dni'])) {
             <td class="ps-3 text-center text-secondary fw-medium">${index + 1}</td>
             <td class="font-monospace text-dark">${w.dni}</td>
             <td class="fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
+            ${renderMatrixEmoCell(w.emo)}
             ${renderMatrixCourseCell(cols.induccion, false, true)}
             ${renderMatrixCourseCell(cols.altura, true, false)}
             ${renderMatrixCourseCell(cols.ec, true, false)}
@@ -1068,8 +1096,10 @@ if (!isset($_SESSION['usuario_dni'])) {
       const alertBox = document.getElementById("workerExpiredAlertBox");
       const expiredList = worker.latestCourses.filter(c => c._estado.code === "VENCIDO");
       const expiringList = worker.latestCourses.filter(c => c._estado.code === "POR_VENCER");
+      const emoExpired = worker.emo && worker.emo._estado.code === "VENCIDO";
+      const emoExpiring = worker.emo && worker.emo._estado.code === "POR_VENCER";
 
-      if (expiredList.length === 0 && expiringList.length === 0) {
+      if (expiredList.length === 0 && expiringList.length === 0 && !emoExpired && !emoExpiring) {
         alertBox.classList.add("d-none");
         alertBox.innerHTML = "";
         return;
@@ -1077,16 +1107,21 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       let html = "";
 
-      if (expiredList.length > 0) {
+      if (expiredList.length > 0 || emoExpired) {
         html += `
           <div class="alert alert-danger border-0 border-start border-danger border-4 shadow-sm rounded-3 mb-2" role="alert">
             <div class="d-flex align-items-start gap-3">
               <i class="bi bi-exclamation-octagon-fill fs-3 text-danger flex-shrink-0 mt-1"></i>
               <div class="w-100">
                 <div class="fw-bold fs-6 mb-1">
-                  Atención: Este trabajador tiene ${expiredList.length} capacitación(es) VENCIDA(S)
+                  Atención: Este trabajador presenta habilitaciones VENCIDAS
                 </div>
                 <ul class="mb-0 ps-3 small">
+                  ${emoExpired ? `
+                    <li class="mb-1">
+                      <strong>Examen Médico Ocupacional (EMO)</strong> — Venció el <strong>${worker.emo.venc}</strong>
+                      <span class="badge bg-danger ms-1">Hace ${Math.abs(worker.emo._estado.dias)} día(s)</span>
+                    </li>` : ""}
                   ${expiredList.map(c => `
                     <li class="mb-1">
                       <strong>${c.t}</strong> — Venció el <strong>${c.v || "-"}</strong>
@@ -1099,16 +1134,20 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>`;
       }
 
-      if (expiringList.length > 0) {
+      if (expiringList.length > 0 || emoExpiring) {
         html += `
           <div class="alert alert-warning border-0 border-start border-warning border-4 shadow-sm rounded-3 mb-0" role="alert">
             <div class="d-flex align-items-start gap-3">
               <i class="bi bi-exclamation-triangle-fill fs-4 text-warning-emphasis flex-shrink-0 mt-1"></i>
               <div class="w-100">
                 <div class="fw-bold small mb-1">
-                  Próximas a vencer (≤ 30 días): ${expiringList.length} capacitación(es)
+                  Próximas a vencer (≤ 30 días):
                 </div>
                 <ul class="mb-0 ps-3 small">
+                  ${emoExpiring ? `
+                    <li>
+                      <strong>Examen Médico Ocupacional (EMO)</strong> — Vence el <strong>${worker.emo.venc}</strong> (${worker.emo._estado.label})
+                    </li>` : ""}
                   ${expiringList.map(c => `
                     <li>
                       <strong>${c.t}</strong> — Vence el <strong>${c.v || "-"}</strong> (${c._estado.label})
@@ -1167,6 +1206,9 @@ if (!isset($_SESSION['usuario_dni'])) {
         : "Sin datos adicionales en lista de Tareo";
 
       const extras = [];
+      if (worker.emo) {
+        extras.push(`<span><i class="bi bi-heart-pulse-fill text-danger me-1"></i>EMO Vence: <strong>${worker.emo.venc}</strong> <span class="badge ${worker.emo._estado.badgeClass} ms-1">${worker.emo._estado.label}</span></span>`);
+      }
       if (worker.ot && worker.ot !== "0") extras.push(`<span><i class="bi bi-briefcase-fill text-primary me-1"></i>OT: <strong>${worker.ot}</strong></span>`);
       if (worker.celular) extras.push(`<span><i class="bi bi-telephone-fill text-success me-1"></i>Cel: <strong>${worker.celular}</strong></span>`);
       if (worker.sangre) extras.push(`<span><i class="bi bi-droplet-fill text-danger me-1"></i>Grupo: <strong>${worker.sangre}</strong></span>`);
@@ -1463,15 +1505,22 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     async function init() {
       try {
-        const res = await fetch(`datos_protegidos.php?v=${Date.now()}`, {
-          credentials: "same-origin"
-        });
-        if (res.status === 403 || res.status === 401) {
+        const [resIsem, resEmo] = await Promise.all([
+          fetch(`datos_protegidos.php?v=${Date.now()}`, { credentials: "same-origin" }),
+          fetch(`emo_data.php?v=${Date.now()}`, { credentials: "same-origin" }).catch(() => null)
+        ]);
+
+        if (resIsem.status === 403 || resIsem.status === 401) {
           window.location.href = "login.php";
           return;
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        if (!resIsem.ok) throw new Error(`HTTP ${resIsem.status}`);
+        const data = await resIsem.json();
+
+        if (resEmo && resEmo.ok) {
+          const emoJson = await resEmo.json();
+          emoMap = emoJson.emo_map || {};
+        }
 
         personalMap = data.personal_map || {};
         rawRecords = (data.registros || []).map(r => {
@@ -1494,7 +1543,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       } catch (err) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="9" class="text-center py-4 text-danger">
+            <td colspan="10" class="text-center py-4 text-danger">
               <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
             </td>
           </tr>`;
