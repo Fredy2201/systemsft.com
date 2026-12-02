@@ -1,270 +1,1603 @@
 <?php
 session_start();
-header('Content-Type: application/json; charset=utf-8');
-
 if (!isset($_SESSION['usuario_dni'])) {
-    http_response_code(403);
-    echo json_encode(['error' => 'No autorizado']);
+    header('Location: login.php');
     exit;
 }
-
-function findEmoFile(): ?string {
-    $candidates = [
-        __DIR__ . '/EMO/BASE.xlsx',
-        __DIR__ . '/EMO/base.xlsx',
-        __DIR__ . '/emo/BASE.xlsx',
-        __DIR__ . '/emo/base.xlsx',
-        dirname(__DIR__) . '/EMO/BASE.xlsx',
-    ];
-    foreach ($candidates as $path) {
-        if (file_exists($path)) return $path;
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal de Certificados | MYS</title>
+  <link rel="icon" type="image/png" href="img/LOGO-2.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f1f5f9; }
+    .navbar-custom { background-color: #0f172a; }
+    .navbar-logo-wrap {
+      width: 42px;
+      height: 42px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      padding: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
     }
-    $dirs = glob(__DIR__ . '/*', GLOB_ONLYDIR) ?: [];
-    foreach ($dirs as $d) {
-        if (strcasecmp(basename($d), 'emo') === 0) {
-            $files = glob($d . '/*.xlsx') ?: [];
-            foreach ($files as $f) {
-                if (stripos(basename($f), 'base') !== false) return $f;
-            }
-            if (!empty($files)) return $files[0];
+    .navbar-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .table > :not(caption) > * > * { vertical-align: middle; }
+    .stat-card { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.08) !important; }
+    .worker-row { cursor: pointer; transition: background-color 0.12s ease; }
+    .pdf-frame { width: 100%; height: 75vh; border: none; background: #1e293b; }
+    .worker-avatar-lg { width: 84px; height: 84px; object-fit: cover; cursor: pointer; }
+    .missing-course-card { border-left: 3px solid #94a3b8; background-color: #f8fafc; transition: all 0.15s ease; }
+    .missing-course-card:hover { background-color: #ffffff; border-left-color: #0d6efd; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .nav-module-btn { border-radius: 999px; font-weight: 600; font-size: 0.85rem; padding: 0.4rem 1rem; transition: all 0.15s; }
+    .nav-module-btn.active { background-color: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.4); }
+    .nav-module-btn:not(.active) { color: #cbd5e1; background-color: rgba(255,255,255,0.07); }
+    .nav-module-btn:not(.active):hover { color: #fff; background-color: rgba(255,255,255,0.15); }
+
+    /* Estilos de Matriz tipo Cuadro de Control */
+    .matrix-thead th {
+      background-color: #f5dde4 !important;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.74rem;
+      border-bottom: 2px solid #e5c3ce;
+      white-space: nowrap;
+      padding: 0.6rem 0.4rem;
+    }
+    .matrix-tbody td {
+      padding: 0.55rem 0.4rem;
+    }
+    .matrix-icon {
+      color: #b91c48;
+      font-size: 0.95rem;
+      display: block;
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+    .matrix-status-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-size: 0.65rem;
+      color: #fff;
+      vertical-align: middle;
+      margin-left: 3px;
+    }
+    .matrix-dot-vigente { background-color: #16a34a; }
+    .matrix-dot-porvencer { background-color: #f59e0b; }
+    .matrix-dot-vencido { background-color: #dc2626; }
+    .matrix-cell-date {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: #334155;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar Superior con Logo M&S y Menú de Módulos -->
+  <nav class="navbar navbar-expand-lg navbar-dark navbar-custom shadow-sm sticky-top">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="index.php" onclick="switchModule('isem'); volverAlListado(); return false;">
+        <div class="navbar-logo-wrap">
+          <img src="img/LOGO-2.png" alt="Logo M&S">
+        </div>
+        <div>
+          <span class="d-block lh-1">Portal Capacitaciones</span>
+          <small class="text-white-50 fw-normal" style="font-size: 0.72rem;">Mantenimiento y Supervisión S.A.</small>
+        </div>
+      </a>
+
+      <!-- Menú de Navegación -->
+      <div class="d-flex align-items-center gap-2 my-2 my-lg-0 mx-lg-4">
+        <button type="button" class="btn btn-sm nav-module-btn active" id="navBtnIsem" onclick="switchModule('isem')">
+          <i class="bi bi-shield-check me-1"></i>Certificados ISEM
+        </button>
+        <button type="button" class="btn btn-sm nav-module-btn" id="navBtnIndustry" onclick="switchModule('industry')">
+          <i class="bi bi-award me-1"></i>Capacitaciones Industry / Admin
+        </button>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 gap-md-3 ms-auto flex-wrap">
+        <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-50 fw-normal py-2 px-3 rounded-pill d-none d-xl-inline-flex align-items-center gap-1" id="badgeUpdate">
+          <i class="bi bi-clock-history"></i> Cargando...
+        </span>
+
+        <div class="d-flex align-items-center gap-2 text-white small bg-white bg-opacity-10 px-3 py-1 rounded-pill">
+          <i class="bi bi-person-circle text-info"></i>
+          <span class="fw-medium text-truncate" style="max-width: 170px;"><?= htmlspecialchars($_SESSION['nombre']) ?></span>
+        </div>
+
+        <a href="logout.php" class="btn btn-danger btn-sm fw-semibold rounded-pill px-3">
+          <i class="bi bi-box-arrow-right me-1"></i>Salir
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-2 px-xl-4 py-4">
+
+    <!-- =================================================================== -->
+    <!-- MÓDULO 1: CERTIFICADOS ISEM + EMO (MATRIZ + FICHA + FALTANTES)      -->
+    <!-- =================================================================== -->
+    <div id="moduleIsem">
+
+      <!-- VISTA 1: DIRECTORIO DE PERSONAL EN FORMATO MATRIZ -->
+      <div id="directoryView" class="container-fluid px-0">
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-primary border-4 stat-card" onclick="filtrarPorTarjeta('')">
+              <div class="card-body d-flex align-items-center justify-content-between p-3">
+                <div>
+                  <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Personal Evaluado</div>
+                  <div class="fs-3 fw-bold text-dark mt-1" id="statWorkers">-</div>
+                  <small class="text-muted" id="statTotal">- certificados activos</small>
+                </div>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 p-md-3">
+                  <i class="bi bi-people-fill fs-4"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-success border-4 stat-card" onclick="filtrarPorTarjeta('ALL_VIGENTE')">
+              <div class="card-body d-flex align-items-center justify-content-between p-3">
+                <div>
+                  <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Cursos Vigentes</div>
+                  <div class="fs-3 fw-bold text-success mt-1" id="statVigentes">-</div>
+                  <small class="text-muted">Más de 30 días restantes</small>
+                </div>
+                <div class="bg-success bg-opacity-10 text-success rounded-3 p-2 p-md-3">
+                  <i class="bi bi-check-circle-fill fs-4"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-warning border-4 stat-card" onclick="filtrarPorTarjeta('HAS_POR_VENCER')">
+              <div class="card-body d-flex align-items-center justify-content-between p-3">
+                <div>
+                  <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Por Vencer (≤30d)</div>
+                  <div class="fs-3 fw-bold text-warning-emphasis mt-1" id="statPorVencer">-</div>
+                  <small class="text-muted">Clic para ver afectados</small>
+                </div>
+                <div class="bg-warning bg-opacity-10 text-warning-emphasis rounded-3 p-2 p-md-3">
+                  <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-danger border-4 stat-card" onclick="filtrarPorTarjeta('HAS_VENCIDO')">
+              <div class="card-body d-flex align-items-center justify-content-between p-3">
+                <div>
+                  <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Cursos Vencidos</div>
+                  <div class="fs-3 fw-bold text-danger mt-1" id="statVencidos">-</div>
+                  <small class="text-muted">Clic para ver afectados</small>
+                </div>
+                <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 p-md-3">
+                  <i class="bi bi-x-octagon-fill fs-4"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel de Búsqueda de Personal -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+          <div class="card-body p-3 p-md-4">
+            <div class="row g-3 align-items-end">
+              <div class="col-12 col-lg-6">
+                <label for="searchInput" class="form-label fw-semibold small text-secondary">
+                  Buscar Trabajador por DNI, Apellidos o Cargo
+                </label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA, MECANICO..." autocomplete="off" />
+                </div>
+              </div>
+
+              <div class="col-12 col-md-8 col-lg-4">
+                <label for="workerStatusFilter" class="form-label fw-semibold small text-secondary">
+                  Filtrar Personal por Situación
+                </label>
+                <select class="form-select" id="workerStatusFilter">
+                  <option value="">Todos los trabajadores</option>
+                  <option value="ALL_VIGENTE">100% al día (Sin vencidos ni por vencer)</option>
+                  <option value="HAS_POR_VENCER">Con cursos por vencer (≤30d)</option>
+                  <option value="HAS_VENCIDO">Con cursos vencidos</option>
+                  <option value="HAS_EMO_VENCIDO">Con EMO vencido o por vencer</option>
+                  <option value="HAS_MISSING">Con capacitaciones faltantes del catálogo</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4 col-lg-2 d-grid">
+                <button class="btn btn-outline-secondary fw-semibold" id="btnClear" type="button">
+                  <i class="bi bi-eraser-fill me-1"></i>Limpiar
+                </button>
+              </div>
+            </div>
+
+            <hr class="my-3 text-muted opacity-25">
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="switchActiveWorkers">
+                <label class="form-check-label small fw-medium text-dark" for="switchActiveWorkers">
+                  Mostrar solo personal vigente en Tareo (<code>VIGENCIA = SI</code>)
+                </label>
+              </div>
+
+              <div class="d-flex align-items-center gap-3 flex-wrap small text-muted">
+                <span><span class="matrix-status-dot matrix-dot-vigente me-1"><i class="bi bi-check"></i></span>Vigente</span>
+                <span><span class="matrix-status-dot matrix-dot-porvencer me-1"><i class="bi bi-exclamation"></i></span>Por vencer (≤30d)</span>
+                <span><span class="matrix-status-dot matrix-dot-vencido me-1"><i class="bi bi-x"></i></span>Vencido</span>
+                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver DNI, ficha y PDFs</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla Matriz -->
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="matrix-thead">
+                <tr>
+                  <th class="ps-3">Trabajador</th>
+                  <th class="text-center">
+                    <i class="bi bi-heart-pulse-fill matrix-icon"></i>
+                    EMO
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-clipboard-check-fill matrix-icon"></i>
+                    Inducción General
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-lock-fill matrix-icon"></i>
+                    LOTOTO
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-ladder matrix-icon"></i>
+                    Altura
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-shield-plus matrix-icon"></i>
+                    EC
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-fire matrix-icon"></i>
+                    Caliente
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-diagram-2-fill matrix-icon"></i>
+                    Izaje
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-gear-wide-connected matrix-icon"></i>
+                    Tecles
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-link-45deg matrix-icon"></i>
+                    Polipastos
+                  </th>
+                  <th class="text-center pe-3">
+                    <i class="bi bi-person-badge-fill matrix-icon"></i>
+                    Inducción Minera
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="workersTableBody" class="matrix-tbody small bg-white">
+                <tr>
+                  <td colspan="11" class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                    Cargando matriz de personal y EMO...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3 text-muted small flex-wrap gap-2">
+          <span id="catalogInfoNote"></span>
+          <span>Mostrando <strong id="statFilteredWorkers">0</strong> trabajadores</span>
+        </div>
+      </div>
+
+      <!-- VISTA 2: PERFIL INDIVIDUAL DEL TRABAJADOR -->
+      <div id="workerDetailView" class="container d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-dark btn-sm fw-semibold rounded-pill px-3" onclick="volverAlListado()">
+            <i class="bi bi-arrow-left me-1"></i>Volver a la matriz de personal
+          </button>
+
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="switchDetailLatestOnly" checked>
+            <label class="form-check-label small fw-medium text-dark" for="switchDetailLatestOnly">
+              Ocultar cursos antiguos ya revalidados
+            </label>
+          </div>
+        </div>
+
+        <!-- ALERTA AUTOMÁTICA DE CAPACITACIONES VENCIDAS / POR VENCER -->
+        <div id="workerExpiredAlertBox" class="d-none mb-4"></div>
+
+        <div class="card border-0 shadow-sm rounded-3 mb-4 border-start border-primary border-4">
+          <div class="card-body p-3 p-md-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+              <div class="d-flex align-items-center gap-3">
+                <div class="position-relative flex-shrink-0">
+                  <img id="detailPhoto" src="" alt="Foto trabajador"
+                       class="rounded-3 border shadow-sm worker-avatar-lg d-none"
+                       title="Clic para ampliar fotografía">
+                  <div id="detailPhotoFallback"
+                       class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm"
+                       style="width: 84px; height: 84px;">
+                    <i class="bi bi-person-vcard-fill fs-1"></i>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h2 class="h4 fw-bold mb-0 text-dark" id="detailName">TRABAJADOR</h2>
+                    <span class="badge bg-dark font-monospace fs-6" id="detailDni">DNI: -</span>
+                    <span id="detailVigenciaBadge"></span>
+                  </div>
+                  <div class="text-secondary mt-1 fw-medium" id="detailJobInfo">-</div>
+                  <div class="d-flex flex-wrap gap-3 small text-muted mt-2" id="detailExtraInfo"></div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 flex-wrap" id="detailSummaryPills"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Capacitaciones Registradas -->
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4">
+          <div class="card-header bg-white py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-patch-check-fill text-success fs-5"></i>
+              <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones Registradas (ISEM)</h5>
+            </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3" id="detailCompletedCount">
+              0 cursos
+            </span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-uppercase small text-secondary">
+                <tr>
+                  <th class="ps-3">Capacitación (Catálogo)</th>
+                  <th>Emisión</th>
+                  <th>Vencimiento</th>
+                  <th>Estado</th>
+                  <th class="text-center">Nota</th>
+                  <th class="text-end pe-3">Certificado</th>
+                </tr>
+              </thead>
+              <tbody id="detailCoursesBody" class="small"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Capacitaciones No Llevadas -->
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+          <div class="card-header bg-white py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-exclamation-diamond-fill text-warning-emphasis fs-5"></i>
+              <div>
+                <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones No Llevadas / Pendientes del Catálogo</h5>
+                <small class="text-muted">Comparado contra el catálogo general de cursos ISEM registrados en el sistema</small>
+              </div>
+            </div>
+            <span class="badge bg-secondary-subtle text-dark border rounded-pill px-3" id="detailMissingCount">
+              0 faltantes
+            </span>
+          </div>
+          <div class="card-body p-3 p-md-4" id="detailMissingContainer"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MÓDULO 2: CAPACITACIONES INDUSTRY / ADMINISTRACIÓN (SHAREPOINT)     -->
+    <!-- =================================================================== -->
+    <div id="moduleIndustry" class="container d-none">
+
+      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
+        <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="bg-info bg-opacity-10 text-info-emphasis rounded-3 p-2 px-3">
+              <i class="bi bi-cloud-arrow-down-fill fs-4"></i>
+            </div>
+            <div>
+              <h5 class="mb-0 fw-bold text-dark fs-6">Lista de Capacitaciones - Administración / Industry</h5>
+              <small class="text-muted" id="indSyncStatus">Conectado a hoja CUADRO de SharePoint</small>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a href="https://myscia-my.sharepoint.com/:x:/g/personal/administrador_condorcocha_myssa_com_pe/IQBsIzBnnOJHRYCqpG7z8HcKAT9R7G3oksioxtTrSQuqZs8?e=2zSaqj"
+               target="_blank" class="btn btn-outline-secondary btn-sm fw-semibold">
+              <i class="bi bi-box-arrow-up-right me-1"></i>Abrir SharePoint
+            </a>
+            <button type="button" class="btn btn-primary btn-sm fw-semibold" id="btnSyncSharePoint" onclick="loadIndustryData(true)">
+              <i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora
+            </button>
+            <label class="btn btn-outline-dark btn-sm fw-semibold mb-0" title="Subir archivo Excel manualmente si SharePoint bloquea la descarga directa">
+              <i class="bi bi-upload me-1"></i>Subir .xlsx
+              <input type="file" id="manualXlsxInput" accept=".xlsx" class="d-none">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-warning d-none shadow-sm border-0 rounded-3" id="indWarningBox"></div>
+
+      <!-- KPIs Industry -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-primary border-4 stat-card" onclick="filtrarIndustryTarjeta('')">
+            <div class="card-body d-flex align-items-center justify-content-between p-3">
+              <div>
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Total Registros</div>
+                <div class="fs-3 fw-bold text-dark mt-1" id="indStatTotal">-</div>
+                <small class="text-muted" id="indStatWorkers">- trabajadores</small>
+              </div>
+              <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 p-md-3">
+                <i class="bi bi-journal-check fs-4"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+          <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-success border-4 stat-card" onclick="filtrarIndustryTarjeta('VIGENTE')">
+            <div class="card-body d-flex align-items-center justify-content-between p-3">
+              <div>
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Vigentes</div>
+                <div class="fs-3 fw-bold text-success mt-1" id="indStatVigentes">-</div>
+                <small class="text-muted">Más de 30 días restantes</small>
+              </div>
+              <div class="bg-success bg-opacity-10 text-success rounded-3 p-2 p-md-3">
+                <i class="bi bi-check-circle-fill fs-4"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+          <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-warning border-4 stat-card" onclick="filtrarIndustryTarjeta('POR_VENCER')">
+            <div class="card-body d-flex align-items-center justify-content-between p-3">
+              <div>
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Por Vencer (≤30d)</div>
+                <div class="fs-3 fw-bold text-warning-emphasis mt-1" id="indStatPorVencer">-</div>
+                <small class="text-muted">Próximos a caducar</small>
+              </div>
+              <div class="bg-warning bg-opacity-10 text-warning-emphasis rounded-3 p-2 p-md-3">
+                <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+          <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-danger border-4 stat-card" onclick="filtrarIndustryTarjeta('VENCIDO')">
+            <div class="card-body d-flex align-items-center justify-content-between p-3">
+              <div>
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.72rem;">Vencidos</div>
+                <div class="fs-3 fw-bold text-danger mt-1" id="indStatVencidos">-</div>
+                <small class="text-muted">Plazo expirado</small>
+              </div>
+              <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 p-md-3">
+                <i class="bi bi-x-octagon-fill fs-4"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtros Industry -->
+      <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-3 p-md-4">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-lg-4">
+              <label for="indSearchInput" class="form-label fw-semibold small text-secondary">
+                Buscar por DNI o Apellidos y Nombres
+              </label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control" id="indSearchInput" placeholder="Ej. 41775553 o ESPINOZA..." autocomplete="off">
+              </div>
+            </div>
+
+            <div class="col-12 col-md-4 col-lg-3">
+              <label for="indCourseFilter" class="form-label fw-semibold small text-secondary">
+                Tipo de Capacitación
+              </label>
+              <select class="form-select" id="indCourseFilter">
+                <option value="">Todas las capacitaciones</option>
+              </select>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-3">
+              <label for="indCompanyFilter" class="form-label fw-semibold small text-secondary">
+                Empresa Certificadora
+              </label>
+              <select class="form-select" id="indCompanyFilter">
+                <option value="">Todas las empresas</option>
+              </select>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+              <label for="indStatusFilter" class="form-label fw-semibold small text-secondary">
+                Vigencia Fecha
+              </label>
+              <select class="form-select" id="indStatusFilter">
+                <option value="">Todos</option>
+                <option value="VIGENTE">Vigentes</option>
+                <option value="POR_VENCER">Por vencer (≤30d)</option>
+                <option value="VENCIDO">Vencidos</option>
+              </select>
+            </div>
+          </div>
+
+          <hr class="my-3 text-muted opacity-25">
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" role="switch" id="indOnlyActiveSwitch">
+              <label class="form-check-label small fw-medium text-dark" for="indOnlyActiveSwitch">
+                Ocultar personal <code>RETIRADO</code> en hoja Excel
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3" id="indBtnClear">
+              <i class="bi bi-eraser-fill me-1"></i>Limpiar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Industry -->
+      <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light text-uppercase small text-secondary">
+              <tr>
+                <th class="ps-3">DNI</th>
+                <th>Apellidos y Nombres</th>
+                <th>Tipo de Capacitación (Industry)</th>
+                <th>Obs. ISEM</th>
+                <th>Empresa</th>
+                <th>Emisión</th>
+                <th>Vencimiento</th>
+                <th>Estado Fecha</th>
+                <th class="text-center pe-3">Condición</th>
+              </tr>
+            </thead>
+            <tbody id="indTableBody" class="small">
+              <tr>
+                <td colspan="9" class="text-center py-5 text-muted">
+                  Selecciona esta pestaña para cargar las capacitaciones de SharePoint...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end mt-3 text-muted small">
+        <span>Mostrando <strong id="indStatFiltered">0</strong> registros</span>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Modal Visor de PDF Integrado -->
+  <div class="modal fade" id="pdfModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header bg-dark text-white py-2 px-3">
+          <div class="text-truncate pe-2">
+            <h6 class="modal-title mb-0 text-truncate" id="modalPdfTitle">Certificado PDF</h6>
+            <small class="text-white-50" id="modalPdfSubtitle">-</small>
+          </div>
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-light" id="btnPrevPdf" title="Anterior">
+                <i class="bi bi-chevron-left"></i>
+              </button>
+              <button type="button" class="btn btn-outline-light" id="btnNextPdf" title="Siguiente">
+                <i class="bi bi-chevron-right"></i>
+              </button>
+            </div>
+            <a href="#" id="modalDownloadBtn" download class="btn btn-primary btn-sm fw-semibold">
+              <i class="bi bi-download me-1"></i>Descargar
+            </a>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+        </div>
+        <div class="modal-body p-0 bg-dark">
+          <iframe id="pdfIframe" class="pdf-frame" src=""></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Visor de Fotografía -->
+  <div class="modal fade" id="photoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header bg-dark text-white py-2 px-3">
+          <h6 class="modal-title mb-0 text-truncate small" id="photoModalTitle">Fotografía</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body p-2 bg-light text-center">
+          <img id="photoModalImg" src="" alt="Fotografía ampliada" class="img-fluid rounded-3 shadow-sm">
+        </div>
+        <div class="modal-footer py-2 px-3 bg-white justify-content-between">
+          <small class="text-muted font-monospace" id="photoModalDni"></small>
+          <a id="photoModalDownload" href="#" download class="btn btn-primary btn-sm">
+            <i class="bi bi-download me-1"></i>Descargar
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script>
+    const BASE_URL = "https://systemsft.com/CERTIFICADOS%20ISEM/";
+    const PHOTO_BASE_URL = "FOTOGRAFIAS/";
+    const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG"];
+    const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+    let rawRecords = [];
+    let personalMap = {};
+    let emoMap = {};
+    let workersList = [];
+    let catalogFamilies = new Map();
+    let selectedWorkerDni = null;
+    let detailVisibleRecords = [];
+    let currentModalIndex = -1;
+    const resolvedPhotoCache = {};
+
+    let industryLoaded = false;
+    let industryRecords = [];
+
+    const directoryView = document.getElementById("directoryView");
+    const workerDetailView = document.getElementById("workerDetailView");
+    const searchInput = document.getElementById("searchInput");
+    const workerStatusFilter = document.getElementById("workerStatusFilter");
+    const switchActiveWorkers = document.getElementById("switchActiveWorkers");
+    const switchDetailLatestOnly = document.getElementById("switchDetailLatestOnly");
+    const btnClear = document.getElementById("btnClear");
+    const workersTableBody = document.getElementById("workersTableBody");
+
+    function switchModule(moduleName) {
+      const modIsem = document.getElementById("moduleIsem");
+      const modInd  = document.getElementById("moduleIndustry");
+      const btnIsem = document.getElementById("navBtnIsem");
+      const btnInd  = document.getElementById("navBtnIndustry");
+
+      if (moduleName === "industry") {
+        modIsem.classList.add("d-none");
+        modInd.classList.remove("d-none");
+        btnIsem.classList.remove("active");
+        btnInd.classList.add("active");
+        if (!industryLoaded) {
+          loadIndustryData(false);
         }
-    }
-    return null;
-}
-
-$xlsxPath = findEmoFile();
-
-if (!$xlsxPath) {
-    echo json_encode([
-        'ok'      => false,
-        'error'   => 'No se encontró EMO/BASE.xlsx en ' . __DIR__,
-        'emo_map' => new stdClass()
-    ]);
-    exit;
-}
-
-function colLetterToIndex(string $letters): int {
-    $letters = strtoupper($letters);
-    $len = strlen($letters);
-    $num = 0;
-    for ($i = 0; $i < $len; $i++) {
-        $num = $num * 26 + (ord($letters[$i]) - 64);
-    }
-    return $num - 1;
-}
-
-function parseEmoDate($rawVal): ?DateTimeImmutable {
-    // Limpiar espacios normales, no-break spaces (\xC2\xA0) y saltos de línea
-    $raw = preg_replace('/[\s\xC2\xA0]+/u', '', (string)$rawVal);
-    if ($raw === '') return null;
-
-    // Número serial de Excel (ej. 46283)
-    if (is_numeric($raw) && (float)$raw > 20000 && (float)$raw < 90000) {
-        $unix = (int)round(((float)$raw - 25569) * 86400);
-        return (new DateTimeImmutable('@' . $unix))->setTimezone(new DateTimeZone('UTC'));
+      } else {
+        modInd.classList.add("d-none");
+        modIsem.classList.remove("d-none");
+        btnInd.classList.remove("active");
+        btnIsem.classList.add("active");
+      }
     }
 
-    // Formato DD-MM-YY o DD/MM/YY (ej. 18-09-26)
-    if (preg_match('/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{2})$/', $raw, $m)) {
-        $anio = 2000 + (int)$m[3];
-        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', sprintf('%04d-%02d-%02d', $anio, (int)$m[2], (int)$m[1]));
-        return $dt ?: null;
+    function showModalSafe(modalId, fallbackUrl) {
+      const el = document.getElementById(modalId);
+      if (window.bootstrap && window.bootstrap.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(el).show();
+      } else if (fallbackUrl) {
+        window.open(fallbackUrl, "_blank");
+      }
     }
 
-    // Formato DD-MM-YYYY o DD/MM/YYYY
-    if (preg_match('/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{4})$/', $raw, $m)) {
-        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]));
-        return $dt ?: null;
+    function buildPdfUrl(dni, filename) {
+      return `${BASE_URL}${encodeURIComponent(dni)}/${encodeURIComponent(filename)}`;
     }
 
-    // Formato ISO YYYY-MM-DD
-    if (preg_match('/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/', $raw, $m)) {
-        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', sprintf('%04d-%02d-%02d', (int)$m[1], (int)$m[2], (int)$m[3]));
-        return $dt ?: null;
+    function handlePhotoError(imgEl, dni) {
+      const idx = Number(imgEl.dataset.extIdx || 0) + 1;
+      if (idx < PHOTO_EXTENSIONS.length) {
+        imgEl.dataset.extIdx = idx;
+        imgEl.src = `${PHOTO_BASE_URL}${encodeURIComponent(dni)}.${PHOTO_EXTENSIONS[idx]}`;
+      } else {
+        resolvedPhotoCache[dni] = null;
+        imgEl.classList.add("d-none");
+        const fallback = imgEl.nextElementSibling;
+        if (fallback) fallback.classList.remove("d-none");
+      }
     }
 
-    return null;
-}
+    function handlePhotoLoad(imgEl, dni) {
+      resolvedPhotoCache[dni] = imgEl.src;
+      imgEl.classList.remove("d-none");
+      const fallback = imgEl.nextElementSibling;
+      if (fallback) fallback.classList.add("d-none");
+    }
 
-$zip = new ZipArchive();
-if ($zip->open($xlsxPath) !== true) {
-    http_response_code(500);
-    echo json_encode(['error' => 'No se pudo abrir EMO/BASE.xlsx']);
-    exit;
-}
+    function getInitialPhotoSrc(dni) {
+      if (resolvedPhotoCache[dni]) return resolvedPhotoCache[dni];
+      return `${PHOTO_BASE_URL}${encodeURIComponent(dni)}.${PHOTO_EXTENSIONS[0]}`;
+    }
 
-// 1. Leer sharedStrings.xml
-$sharedStrings = [];
-$ssXml = $zip->getFromName('xl/sharedStrings.xml');
-if ($ssXml !== false) {
-    $ssXml = preg_replace('/(<\/?)[a-zA-Z0-9]+:/', '$1', $ssXml);
-    $sx = simplexml_load_string($ssXml);
-    if ($sx && isset($sx->si)) {
-        foreach ($sx->si as $si) {
-            if (isset($si->t)) {
-                $sharedStrings[] = (string)$si->t;
-            } else {
-                $txt = '';
-                if (isset($si->r)) {
-                    foreach ($si->r as $r) {
-                        $txt .= (string)($r->t ?? '');
-                    }
-                }
-                $sharedStrings[] = $txt;
-            }
+    function openPhotoModal(dni, nombre, imgSrc) {
+      if (!imgSrc) return;
+      document.getElementById("photoModalTitle").textContent = nombre;
+      document.getElementById("photoModalDni").textContent = `DNI: ${dni}`;
+      document.getElementById("photoModalImg").src = imgSrc;
+      const dlBtn = document.getElementById("photoModalDownload");
+      dlBtn.href = imgSrc;
+      dlBtn.setAttribute("download", `${dni}_${nombre.replace(/\s+/g, "_")}`);
+      showModalSafe("photoModal", imgSrc);
+    }
+
+    function normalizeText(str) {
+      return (str || "")
+        .toString()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+    }
+
+    function formatTitleCase(str) {
+      if (!str) return "";
+      return str
+        .toLowerCase()
+        .split(" ")
+        .filter(Boolean)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+    }
+
+    function formatMatrixDate(fechaStr, fullYear = false) {
+      if (!fechaStr || fechaStr === "-") return "";
+      const parts = fechaStr.split("-");
+      if (parts.length !== 3) return fechaStr;
+      const dd = parts[0].padStart(2, "0");
+      const mmIdx = Number(parts[1]) - 1;
+      const mes = MESES_CORTOS[mmIdx] || parts[1];
+      const yy = fullYear ? parts[2] : parts[2].slice(-2);
+      return `${dd}-${mes}-${yy}`;
+    }
+
+    function getCourseFamily(courseName) {
+      return normalizeText(courseName)
+        .replace(/\s*-\s*revalidacion/g, "")
+        .replace(/\s+revalidacion/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getCleanCatalogLabel(courseName) {
+      return (courseName || "")
+        .replace(/\s*-\s*REVALIDACI[ÓO]N/gi, "")
+        .replace(/\s+REVALIDACI[ÓO]N/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parseFechaToTimestamp(fechaStr) {
+      if (!fechaStr) return 0;
+      const parts = fechaStr.split("-");
+      if (parts.length === 3) {
+        return new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0])).getTime();
+      }
+      if (/^\d{4}$/.test(fechaStr)) {
+        return new Date(Number(fechaStr), 11, 31).getTime();
+      }
+      return 0;
+    }
+
+    function resolverVencimientoIsem(record) {
+      if (record.vi && record.v && record.m) {
+        return { m: record.m, v: record.v, vi: record.vi };
+      }
+
+      const meses = Number(record.m) || 12;
+
+      if (!record.f) {
+        return { m: meses, v: "-", vi: "" };
+      }
+
+      const parts = record.f.split("-");
+      if (parts.length !== 3) {
+        return { m: meses, v: "-", vi: "" };
+      }
+
+      const dia = Number(parts[0]);
+      const mes = Number(parts[1]) - 1;
+      const anio = Number(parts[2]);
+
+      const fechaVenc = new Date(anio, mes + meses, dia);
+      const yyyy = fechaVenc.getFullYear();
+      const mm = String(fechaVenc.getMonth() + 1).padStart(2, "0");
+      const dd = String(fechaVenc.getDate()).padStart(2, "0");
+
+      return {
+        m: meses,
+        v: `${dd}-${mm}-${yyyy}`,
+        vi: `${yyyy}-${mm}-${dd}`
+      };
+    }
+
+    function calcularEstado(vencIso) {
+      if (!vencIso) {
+        return { code: "SIN_FECHA", label: "Sin fecha", badgeClass: "bg-secondary-subtle text-secondary", dias: null };
+      }
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+
+      const [y, m, d] = vencIso.split("-").map(Number);
+      const vencDate = new Date(y, m - 1, d);
+      const diffDias = Math.round((vencDate - hoy) / (1000 * 60 * 60 * 24));
+
+      if (diffDias < 0) {
+        return {
+          code: "VENCIDO",
+          label: `Vencido (${Math.abs(diffDias)}d)`,
+          badgeClass: "bg-danger-subtle text-danger border border-danger-subtle",
+          dias: diffDias
+        };
+      }
+      if (diffDias <= 30) {
+        return {
+          code: "POR_VENCER",
+          label: diffDias === 0 ? "Vence hoy" : `Vence en ${diffDias}d`,
+          badgeClass: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+          dias: diffDias
+        };
+      }
+      return {
+        code: "VIGENTE",
+        label: `Vigente (${diffDias}d)`,
+        badgeClass: "bg-success-subtle text-success border border-success-subtle",
+        dias: diffDias
+      };
+    }
+
+    function deduplicateRecords(records) {
+      const latestMap = new Map();
+      records.forEach(r => {
+        const key = `${r.d}|${r._family}`;
+        const existing = latestMap.get(key);
+        if (!existing || r._ts >= existing._ts) {
+          latestMap.set(key, r);
         }
+      });
+      return Array.from(latestMap.values());
     }
-}
 
-// 2. Localizar hoja "Base de Aptitudes"
-$sheetTarget = 'xl/worksheets/sheet1.xml';
-$workbookXml = $zip->getFromName('xl/workbook.xml');
-$relsXml     = $zip->getFromName('xl/_rels/workbook.xml.rels');
+    function getMatrixCourseForWorker(courses, keywords, excludeKeywords = []) {
+      return courses.find(c => {
+        const fam = c._family;
+        const matches = keywords.some(kw => fam.includes(kw));
+        const excluded = excludeKeywords.some(ex => fam.includes(ex));
+        return matches && !excluded;
+      }) || null;
+    }
 
-if ($workbookXml !== false && $relsXml !== false) {
-    $wbClean   = preg_replace('/(<\/?)[a-zA-Z0-9]+:/', '$1', $workbookXml);
-    $relsClean = preg_replace('/(<\/?)[a-zA-Z0-9]+:/', '$1', $relsXml);
-    $wb   = simplexml_load_string($wbClean);
-    $rels = simplexml_load_string($relsClean);
+    function renderDotByEstado(estado) {
+      if (!estado) return "";
+      if (estado.code === "VIGENTE") {
+        return `<span class="matrix-status-dot matrix-dot-vigente" title="${estado.label}"><i class="bi bi-check-lg"></i></span>`;
+      }
+      if (estado.code === "POR_VENCER") {
+        return `<span class="matrix-status-dot matrix-dot-porvencer" title="${estado.label}"><i class="bi bi-exclamation-lg"></i></span>`;
+      }
+      if (estado.code === "VENCIDO") {
+        return `<span class="matrix-status-dot matrix-dot-vencido" title="${estado.label}"><i class="bi bi-x-lg"></i></span>`;
+      }
+      return "";
+    }
 
-    $relMap = [];
-    if ($rels && isset($rels->Relationship)) {
-        foreach ($rels->Relationship as $rel) {
-            $relMap[(string)$rel['Id']] = (string)$rel['Target'];
+    function renderMatrixEmoCell(emoInfo) {
+      if (!emoInfo || !emoInfo.venc) {
+        return `<td class="text-center text-muted">-</td>`;
+      }
+      const dotHtml = renderDotByEstado(emoInfo._estado);
+      const tooltip = `EMO (${emoInfo.tipo || "Examen"}) • Emisión: ${emoInfo.emision} • Vence: ${emoInfo.venc} (${emoInfo._estado.label})`;
+      return `<td class="text-center matrix-cell-date" title="${tooltip}">${emoInfo.venc}${dotHtml}</td>`;
+    }
+
+    function renderMatrixCourseCell(course, showDot = true, fullYear = false, extraClass = "") {
+      if (!course) {
+        return `<td class="text-center text-muted ${extraClass}">-</td>`;
+      }
+      const dateText = formatMatrixDate(course.v || course.f, fullYear);
+      if (!showDot) {
+        return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}</td>`;
+      }
+      return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}${renderDotByEstado(course._estado)}</td>`;
+    }
+
+    function buildWorkersAndCatalog() {
+      catalogFamilies.clear();
+      rawRecords.forEach(r => {
+        if (!catalogFamilies.has(r._family)) {
+          catalogFamilies.set(r._family, {
+            family: r._family,
+            label: getCleanCatalogLabel(r.t),
+            months: r.m
+          });
         }
-    }
-    if ($wb && isset($wb->sheets->sheet)) {
-        $firstTarget = null;
-        foreach ($wb->sheets->sheet as $sheet) {
-            $name = mb_strtolower(trim((string)$sheet['name']), 'UTF-8');
-            $attrs = $sheet->attributes();
-            $rId = (string)($attrs['id'] ?? '');
-            if ($rId === '') {
-                $rAttrs = $sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships');
-                $rId = (string)($rAttrs['id'] ?? '');
-            }
-            if ($rId !== '' && isset($relMap[$rId])) {
-                $target = ltrim($relMap[$rId], '/');
-                $fullTarget = strpos($target, 'xl/') === 0 ? $target : 'xl/' . $target;
-                if ($firstTarget === null) $firstTarget = $fullTarget;
-                if (strpos($name, 'aptitud') !== false) {
-                    $sheetTarget = $fullTarget;
-                    break;
-                }
-            }
+      });
+
+      const latestAll = deduplicateRecords(rawRecords);
+      const byDni = new Map();
+
+      latestAll.forEach(r => {
+        if (!byDni.has(r.d)) {
+          byDni.set(r.d, {
+            dni: r.d,
+            nombre: r.n,
+            latestCourses: [],
+            allCourses: []
+          });
         }
-        if ($zip->locateName($sheetTarget) === false && $firstTarget !== null) {
-            $sheetTarget = $firstTarget;
+        byDni.get(r.d).latestCourses.push(r);
+      });
+
+      rawRecords.forEach(r => {
+        if (byDni.has(r.d)) {
+          byDni.get(r.d).allCourses.push(r);
         }
+      });
+
+      const totalCatalogCount = catalogFamilies.size;
+
+      workersList = Array.from(byDni.values()).map(w => {
+        const p = personalMap[w.dni] || {};
+        const rawEmo = emoMap[w.dni] || null;
+        const emoInfo = rawEmo
+          ? { ...rawEmo, _estado: calcularEstado(rawEmo.vencIso) }
+          : null;
+
+        const vig = w.latestCourses.filter(c => c._estado.code === "VIGENTE").length;
+        const porV = w.latestCourses.filter(c => c._estado.code === "POR_VENCER").length;
+        const venc = w.latestCourses.filter(c => c._estado.code === "VENCIDO").length;
+
+        const completedFamilies = new Set(w.latestCourses.map(c => c._family));
+        const missingCourses = [];
+        catalogFamilies.forEach((catItem, famKey) => {
+          if (!completedFamilies.has(famKey)) {
+            missingCourses.push(catItem);
+          }
+        });
+        missingCourses.sort((a, b) => a.label.localeCompare(b.label));
+
+        return {
+          ...w,
+          emo: emoInfo,
+          cargo: p.cargo || "",
+          especialidad: p.especialidad || "",
+          linea: p.linea || "",
+          ot: p.ot || "",
+          celular: p.celular || "",
+          sangre: p.sangre || "",
+          vigencia: p.vigencia || "",
+          vigentesCount: vig,
+          porVencerCount: porV,
+          vencidosCount: venc,
+          completedFamiliesCount: completedFamilies.size,
+          totalCatalogCount,
+          missingCourses,
+          matrixCols: {
+            induccionGeneral: getMatrixCourseForWorker(w.latestCourses, ["induccion general", "seguridad y salud en el trabajo"]),
+            lototo: getMatrixCourseForWorker(w.latestCourses, ["aislamiento", "lototo", "bloqueo"]),
+            altura: getMatrixCourseForWorker(w.latestCourses, ["altura"]),
+            ec: getMatrixCourseForWorker(w.latestCourses, ["confinado"]),
+            caliente: getMatrixCourseForWorker(w.latestCourses, ["caliente"]),
+            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje"]),
+            tecles: getMatrixCourseForWorker(w.latestCourses, ["tecle"]),
+            polipastos: getMatrixCourseForWorker(w.latestCourses, ["polipasto"]),
+            induccionMinera: getMatrixCourseForWorker(w.latestCourses, ["induccion minera", "minera"])
+          }
+        };
+      }).sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+      const emoCount = Object.keys(emoMap).length;
+      document.getElementById("catalogInfoNote").textContent =
+        `Catálogo ISEM: ${totalCatalogCount} capacitaciones • Base EMO cargada: ${emoCount} trabajadores.`;
     }
-}
 
-$sheetXml = $zip->getFromName($sheetTarget);
-$zip->close();
+    function updateDirectoryKPIs(filteredWorkers) {
+      let totalCerts = 0, totalVig = 0, totalPorV = 0, totalVenc = 0;
+      filteredWorkers.forEach(w => {
+        totalCerts += w.latestCourses.length;
+        totalVig += w.vigentesCount;
+        totalPorV += w.porVencerCount;
+        totalVenc += w.vencidosCount;
+      });
 
-if ($sheetXml === false) {
-    http_response_code(500);
-    echo json_encode(['error' => 'No se encontró la hoja en EMO/BASE.xlsx']);
-    exit;
-}
+      document.getElementById("statWorkers").textContent = filteredWorkers.length.toLocaleString("es-PE");
+      document.getElementById("statTotal").textContent = `${totalCerts.toLocaleString("es-PE")} certificados activos`;
+      document.getElementById("statVigentes").textContent = totalVig.toLocaleString("es-PE");
+      document.getElementById("statPorVencer").textContent = totalPorV.toLocaleString("es-PE");
+      document.getElementById("statVencidos").textContent = totalVenc.toLocaleString("es-PE");
+    }
 
-$sheetXml = preg_replace('/(<\/?)[a-zA-Z0-9]+:/', '$1', $sheetXml);
-$xml = simplexml_load_string($sheetXml);
-$rows = $xml->sheetData->row ?? [];
+    function filtrarPorTarjeta(filtro) {
+      workerStatusFilter.value = filtro;
+      renderWorkersDirectory();
+    }
 
-$emoMap = [];
-$colFecha      = 1; // Columna B
-$colSubcontrata = 4; // Columna E
-$colTipo       = 6; // Columna G
-$colDni        = 9; // Columna J
-$headerFound   = false;
-$sampleRows    = [];
+    function renderWorkersDirectory() {
+      const query = normalizeText(searchInput.value.trim());
+      const statusMode = workerStatusFilter.value;
+      const onlyActiveTareo = switchActiveWorkers.checked;
 
-foreach ($rows as $row) {
-    $cells = [];
-    foreach ($row->c as $c) {
-        $ref = (string)$c['r'];
-        if (!preg_match('/^([A-Z]+)/', $ref, $colMatch)) continue;
-        $cIdx = colLetterToIndex($colMatch[1]);
-        $type = (string)$c['t'];
-        $val  = '';
+      const filtered = workersList.filter(w => {
+        if (onlyActiveTareo && w.vigencia !== "SI") return false;
+        if (statusMode === "ALL_VIGENTE" && (w.vencidosCount > 0 || w.porVencerCount > 0)) return false;
+        if (statusMode === "HAS_POR_VENCER" && w.porVencerCount === 0) return false;
+        if (statusMode === "HAS_VENCIDO" && w.vencidosCount === 0) return false;
+        if (statusMode === "HAS_EMO_VENCIDO" && (!w.emo || (w.emo._estado.code !== "VENCIDO" && w.emo._estado.code !== "POR_VENCER"))) return false;
+        if (statusMode === "HAS_MISSING" && w.missingCourses.length === 0) return false;
 
-        if ($type === 's') {
-            $sIdx = (int)$c->v;
-            $val = $sharedStrings[$sIdx] ?? '';
-        } elseif ($type === 'inlineStr') {
-            $val = (string)($c->is->t ?? '');
-        } else {
-            $val = (string)($c->v ?? '');
+        if (!query) return true;
+        return w.dni.includes(query) ||
+               normalizeText(w.nombre).includes(query) ||
+               normalizeText(w.cargo).includes(query);
+      });
+
+      updateDirectoryKPIs(filtered);
+      document.getElementById("statFilteredWorkers").textContent = filtered.length.toLocaleString("es-PE");
+
+      if (filtered.length === 0) {
+        workersTableBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="text-center py-5 text-muted">
+              <i class="bi bi-person-x fs-3 d-block mb-2"></i>
+              No se encontraron trabajadores con los filtros seleccionados.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      workersTableBody.innerHTML = filtered.map(w => {
+        const cols = w.matrixCols;
+        return `
+          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni} • Clic para abrir ficha completa y PDFs">
+            <td class="ps-3 fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
+            ${renderMatrixEmoCell(w.emo)}
+            ${renderMatrixCourseCell(cols.induccionGeneral, true, false)}
+            ${renderMatrixCourseCell(cols.lototo, true, false)}
+            ${renderMatrixCourseCell(cols.altura, true, false)}
+            ${renderMatrixCourseCell(cols.ec, true, false)}
+            ${renderMatrixCourseCell(cols.caliente, true, false)}
+            ${renderMatrixCourseCell(cols.izaje, true, false)}
+            ${renderMatrixCourseCell(cols.tecles, true, false)}
+            ${renderMatrixCourseCell(cols.polipastos, true, false)}
+            ${renderMatrixCourseCell(cols.induccionMinera, true, false, "pe-3")}
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderWorkerExpirationAlert(worker) {
+      const alertBox = document.getElementById("workerExpiredAlertBox");
+      const expiredList = worker.latestCourses.filter(c => c._estado.code === "VENCIDO");
+      const expiringList = worker.latestCourses.filter(c => c._estado.code === "POR_VENCER");
+      const emoExpired = worker.emo && worker.emo._estado.code === "VENCIDO";
+      const emoExpiring = worker.emo && worker.emo._estado.code === "POR_VENCER";
+
+      if (expiredList.length === 0 && expiringList.length === 0 && !emoExpired && !emoExpiring) {
+        alertBox.classList.add("d-none");
+        alertBox.innerHTML = "";
+        return;
+      }
+
+      let html = "";
+
+      if (expiredList.length > 0 || emoExpired) {
+        html += `
+          <div class="alert alert-danger border-0 border-start border-danger border-4 shadow-sm rounded-3 mb-2" role="alert">
+            <div class="d-flex align-items-start gap-3">
+              <i class="bi bi-exclamation-octagon-fill fs-3 text-danger flex-shrink-0 mt-1"></i>
+              <div class="w-100">
+                <div class="fw-bold fs-6 mb-1">
+                  Atención: Este trabajador presenta habilitaciones VENCIDAS
+                </div>
+                <ul class="mb-0 ps-3 small">
+                  ${emoExpired ? `
+                    <li class="mb-1">
+                      <strong>Examen Médico Ocupacional (EMO)</strong> — Venció el <strong>${worker.emo.venc}</strong>
+                      <span class="badge bg-danger ms-1">Hace ${Math.abs(worker.emo._estado.dias)} día(s)</span>
+                    </li>` : ""}
+                  ${expiredList.map(c => `
+                    <li class="mb-1">
+                      <strong>${c.t}</strong> — Venció el <strong>${c.v || "-"}</strong>
+                      <span class="badge bg-danger ms-1">Hace ${Math.abs(c._estado.dias)} día(s)</span>
+                    </li>
+                  `).join("")}
+                </ul>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (expiringList.length > 0 || emoExpiring) {
+        html += `
+          <div class="alert alert-warning border-0 border-start border-warning border-4 shadow-sm rounded-3 mb-0" role="alert">
+            <div class="d-flex align-items-start gap-3">
+              <i class="bi bi-exclamation-triangle-fill fs-4 text-warning-emphasis flex-shrink-0 mt-1"></i>
+              <div class="w-100">
+                <div class="fw-bold small mb-1">
+                  Próximas a vencer (≤ 30 días):
+                </div>
+                <ul class="mb-0 ps-3 small">
+                  ${emoExpiring ? `
+                    <li>
+                      <strong>Examen Médico Ocupacional (EMO)</strong> — Vence el <strong>${worker.emo.venc}</strong> (${worker.emo._estado.label})
+                    </li>` : ""}
+                  ${expiringList.map(c => `
+                    <li>
+                      <strong>${c.t}</strong> — Vence el <strong>${c.v || "-"}</strong> (${c._estado.label})
+                    </li>
+                  `).join("")}
+                </ul>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      alertBox.innerHTML = html;
+      alertBox.classList.remove("d-none");
+    }
+
+    function abrirPerfilTrabajador(dni) {
+      const worker = workersList.find(w => w.dni === dni);
+      if (!worker) return;
+      selectedWorkerDni = dni;
+
+      directoryView.classList.add("d-none");
+      workerDetailView.classList.remove("d-none");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      renderWorkerExpirationAlert(worker);
+
+      document.getElementById("detailName").textContent = worker.nombre;
+      document.getElementById("detailDni").textContent = `DNI: ${worker.dni}`;
+
+      const photoEl = document.getElementById("detailPhoto");
+      const fallbackEl = document.getElementById("detailPhotoFallback");
+      if (resolvedPhotoCache[dni] === null) {
+        photoEl.classList.add("d-none");
+        fallbackEl.classList.remove("d-none");
+      } else {
+        photoEl.dataset.extIdx = "0";
+        photoEl.classList.add("d-none");
+        fallbackEl.classList.remove("d-none");
+        photoEl.onload = () => handlePhotoLoad(photoEl, dni);
+        photoEl.onerror = () => handlePhotoError(photoEl, dni);
+        photoEl.onclick = () => openPhotoModal(dni, worker.nombre, photoEl.src);
+        photoEl.src = getInitialPhotoSrc(dni);
+      }
+
+      const vigBadge = document.getElementById("detailVigenciaBadge");
+      if (worker.vigencia === "SI") {
+        vigBadge.innerHTML = `<span class="badge bg-success-subtle text-success border border-success-subtle">VIGENTE EN OBRA</span>`;
+      } else if (worker.vigencia === "NO") {
+        vigBadge.innerHTML = `<span class="badge bg-secondary-subtle text-secondary border">CESADO / NO VIGENTE</span>`;
+      } else {
+        vigBadge.innerHTML = "";
+      }
+
+      document.getElementById("detailJobInfo").textContent = worker.cargo
+        ? `${worker.cargo}${worker.especialidad ? " • " + worker.especialidad : ""}${worker.linea ? " (" + worker.linea + ")" : ""}`
+        : "Sin datos adicionales en lista de Tareo";
+
+      const extras = [];
+      if (worker.emo) {
+        extras.push(`<span><i class="bi bi-heart-pulse-fill text-danger me-1"></i>EMO Vence: <strong>${worker.emo.venc}</strong> <span class="badge ${worker.emo._estado.badgeClass} ms-1">${worker.emo._estado.label}</span></span>`);
+      }
+      if (worker.ot && worker.ot !== "0") extras.push(`<span><i class="bi bi-briefcase-fill text-primary me-1"></i>OT: <strong>${worker.ot}</strong></span>`);
+      if (worker.celular) extras.push(`<span><i class="bi bi-telephone-fill text-success me-1"></i>Cel: <strong>${worker.celular}</strong></span>`);
+      if (worker.sangre) extras.push(`<span><i class="bi bi-droplet-fill text-danger me-1"></i>Grupo: <strong>${worker.sangre}</strong></span>`);
+      document.getElementById("detailExtraInfo").innerHTML = extras.join("");
+
+      document.getElementById("detailSummaryPills").innerHTML = `
+        <span class="badge bg-success rounded-pill px-3 py-2">${worker.vigentesCount} Vigente(s)</span>
+        ${worker.porVencerCount > 0 ? `<span class="badge bg-warning text-dark rounded-pill px-3 py-2">${worker.porVencerCount} Por vencer</span>` : ""}
+        ${worker.vencidosCount > 0 ? `<span class="badge bg-danger rounded-pill px-3 py-2">${worker.vencidosCount} Vencido(s)</span>` : ""}
+        <span class="badge bg-secondary rounded-pill px-3 py-2">${worker.missingCourses.length} Faltante(s)</span>
+      `;
+
+      renderWorkerDetailCourses();
+      renderWorkerMissingCourses(worker);
+    }
+
+    function renderWorkerDetailCourses() {
+      const worker = workersList.find(w => w.dni === selectedWorkerDni);
+      if (!worker) return;
+
+      detailVisibleRecords = switchDetailLatestOnly.checked
+        ? [...worker.latestCourses]
+        : [...worker.allCourses];
+
+      const priority = { VENCIDO: 1, POR_VENCER: 2, VIGENTE: 3, SIN_FECHA: 4 };
+      detailVisibleRecords.sort((a, b) => (priority[a._estado.code] || 9) - (priority[b._estado.code] || 9));
+
+      document.getElementById("detailCompletedCount").textContent = `${detailVisibleRecords.length} curso(s)`;
+
+      const tbody = document.getElementById("detailCoursesBody");
+      if (detailVisibleRecords.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Sin capacitaciones registradas.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = detailVisibleRecords.map((r, idx) => {
+        const url = buildPdfUrl(r.d, r.a);
+        const est = r._estado;
+        return `
+          <tr>
+            <td class="ps-3">
+              <div class="fw-semibold text-dark">${r.t}</div>
+              <small class="text-muted">Duración: ${r.m} meses</small>
+            </td>
+            <td class="text-nowrap text-secondary">${r.f}</td>
+            <td class="text-nowrap fw-medium text-dark">${r.v || "-"}</td>
+            <td class="text-nowrap">
+              <span class="badge ${est.badgeClass} rounded-pill px-2 py-1 fw-semibold">${est.label}</span>
+            </td>
+            <td class="text-center">
+              <span class="badge bg-light text-dark border rounded-pill px-2 py-1 fw-bold">${r.p}</span>
+            </td>
+            <td class="text-end pe-3 text-nowrap">
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-primary fw-medium" onclick="openPdfModal(${idx})" title="Vista rápida">
+                  <i class="bi bi-eye-fill me-1"></i>Ver
+                </button>
+                <a class="btn btn-outline-secondary fw-medium" href="${url}" download="${r.a}" title="Descargar PDF">
+                  <i class="bi bi-download"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderWorkerMissingCourses(worker) {
+      const container = document.getElementById("detailMissingContainer");
+      const missing = worker.missingCourses;
+      document.getElementById("detailMissingCount").textContent = `${missing.length} faltante(s)`;
+
+      if (missing.length === 0) {
+        container.innerHTML = `
+          <div class="alert alert-success mb-0 d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle-fill fs-5"></i>
+            <div><strong>¡Catálogo completo!</strong> Este trabajador cuenta con todas las capacitaciones registradas en el sistema.</div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="row g-2">
+          ${missing.map(item => `
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-3 border missing-course-card d-flex align-items-center justify-content-between gap-2 h-100">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-dash-circle text-secondary mt-1"></i>
+                  <div>
+                    <div class="fw-semibold text-dark small">${item.label}</div>
+                    <small class="text-muted">Vigencia estándar: ${item.months} meses</small>
+                  </div>
+                </div>
+                <span class="badge bg-light text-secondary border text-nowrap">No llevado</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function volverAlListado() {
+      selectedWorkerDni = null;
+      workerDetailView.classList.add("d-none");
+      directoryView.classList.remove("d-none");
+    }
+
+    function openPdfModal(index) {
+      if (index < 0 || index >= detailVisibleRecords.length) return;
+      currentModalIndex = index;
+      const r = detailVisibleRecords[index];
+      const url = buildPdfUrl(r.d, r.a);
+
+      document.getElementById("modalPdfTitle").textContent = `${r.n} (${r.d})`;
+      document.getElementById("modalPdfSubtitle").textContent = `${r.t} • Emitido: ${r.f} • Vence: ${r.v || "-"}`;
+      document.getElementById("pdfIframe").src = url;
+      document.getElementById("modalDownloadBtn").href = url;
+      document.getElementById("modalDownloadBtn").setAttribute("download", r.a);
+
+      document.getElementById("btnPrevPdf").disabled = index === 0;
+      document.getElementById("btnNextPdf").disabled = index === detailVisibleRecords.length - 1;
+      showModalSafe("pdfModal", url);
+    }
+
+    document.getElementById("btnPrevPdf").addEventListener("click", () => openPdfModal(currentModalIndex - 1));
+    document.getElementById("btnNextPdf").addEventListener("click", () => openPdfModal(currentModalIndex + 1));
+
+    async function loadIndustryData(forceSync = false) {
+      const btnSync = document.getElementById("btnSyncSharePoint");
+      const statusEl = document.getElementById("indSyncStatus");
+      const warnBox = document.getElementById("indWarningBox");
+      const tbody = document.getElementById("indTableBody");
+
+      btnSync.disabled = true;
+      btnSync.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Sincronizando...`;
+      warnBox.classList.add("d-none");
+
+      if (!industryLoaded) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-5 text-muted">
+          <div class="spinner-border spinner-border-sm text-primary me-2"></div>Descargando datos desde SharePoint...
+        </td></tr>`;
+      }
+
+      try {
+        const action = forceSync ? "sync" : "get";
+        const res = await fetch(`sync_sharepoint.php?action=${action}&v=${Date.now()}`, { credentials: "same-origin" });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          throw new Error(data.error || `HTTP ${res.status}`);
         }
-        $cells[$cIdx] = trim($val);
-    }
 
-    if (count($sampleRows) < 5) {
-        $sampleRows[] = $cells;
-    }
-
-    // Buscar fila de encabezados por contenido (sin depender del número de fila)
-    if (!$headerFound) {
-        $rowLine = mb_strtoupper(implode(' | ', $cells), 'UTF-8');
-        if (strpos($rowLine, 'NRO DE DOCUMENTO') !== false || strpos($rowLine, 'FECHA') !== false) {
-            foreach ($cells as $idx => $headerText) {
-                $hUpper = mb_strtoupper($headerText, 'UTF-8');
-                if ($hUpper === 'FECHA') $colFecha = $idx;
-                if (strpos($hUpper, 'SUBCONTRATA') !== false) $colSubcontrata = $idx;
-                if (strpos($hUpper, 'TIPO DE EXAMEN') !== false) $colTipo = $idx;
-                if (strpos($hUpper, 'NRO DE DOCUMENTO') !== false || strpos($hUpper, 'DOCUMENTO') !== false || $hUpper === 'DNI') {
-                    $colDni = $idx;
-                }
-            }
-            $headerFound = true;
-            continue;
+        if (data.warning) {
+          warnBox.textContent = `Aviso de sincronización: ${data.warning} (Mostrando última copia guardada).`;
+          warnBox.classList.remove("d-none");
         }
+
+        industryRecords = (data.registros || []).map(r => ({
+          ...r,
+          _estado: calcularEstado(r.vi)
+        }));
+
+        industryLoaded = true;
+        statusEl.textContent = `Actualizado: ${data.actualizado} (${data.fuente}) • ${industryRecords.length} registros`;
+
+        populateIndustryFilters(industryRecords);
+        renderIndustryTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">
+          <i class="bi bi-exclamation-octagon-fill me-1"></i> ${err.message}
+        </td></tr>`;
+      } finally {
+        btnSync.disabled = false;
+        btnSync.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora`;
+      }
     }
 
-    $rawDni   = preg_replace('/\D/', '', $cells[$colDni] ?? '');
-    $rawFecha = $cells[$colFecha] ?? '';
-    $tipoExam = mb_strtoupper(trim($cells[$colTipo] ?? ''), 'UTF-8');
+    function populateIndustryFilters(records) {
+      const courseSel = document.getElementById("indCourseFilter");
+      const compSel   = document.getElementById("indCompanyFilter");
+      courseSel.innerHTML = `<option value="">Todas las capacitaciones</option>`;
+      compSel.innerHTML   = `<option value="">Todas las empresas</option>`;
 
-    if ($rawDni === '' || $rawFecha === '') continue;
-    if ($tipoExam === 'RETIRO') continue;
+      [...new Set(records.map(r => r.t))].sort().forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        courseSel.appendChild(opt);
+      });
 
-    if (strlen($rawDni) < 8) {
-        $rawDni = str_pad($rawDni, 8, '0', STR_PAD_LEFT);
+      [...new Set(records.map(r => r.empresa).filter(Boolean))].sort().forEach(e => {
+        const opt = document.createElement("option");
+        opt.value = e;
+        opt.textContent = e;
+        compSel.appendChild(opt);
+      });
     }
 
-    $dtEmision = parseEmoDate($rawFecha);
-    if (!$dtEmision) continue;
-
-    $tsEmision = $dtEmision->getTimestamp();
-
-    if (!isset($emoMap[$rawDni]) || $tsEmision >= $emoMap[$rawDni]['ts']) {
-        $dtVenc = $dtEmision->modify('+12 months');
-        $emoMap[$rawDni] = [
-            'ts'      => $tsEmision,
-            'emision' => $dtEmision->format('d/m/Y'),
-            'venc'    => $dtVenc->format('d/m/Y'),
-            'vencIso' => $dtVenc->format('Y-m-d'),
-            'tipo'    => ucfirst(mb_strtolower($tipoExam, 'UTF-8'))
-        ];
+    function filtrarIndustryTarjeta(estado) {
+      document.getElementById("indStatusFilter").value = estado;
+      renderIndustryTable();
     }
-}
 
-$response = [
-    'ok'      => true,
-    'archivo' => basename(dirname($xlsxPath)) . '/' . basename($xlsxPath),
-    'total'   => count($emoMap),
-    'emo_map' => $emoMap
-];
+    function renderIndustryTable() {
+      const query = normalizeText(document.getElementById("indSearchInput").value.trim());
+      const courseF = document.getElementById("indCourseFilter").value;
+      const compF   = document.getElementById("indCompanyFilter").value;
+      const statusF = document.getElementById("indStatusFilter").value;
+      const hideRet = document.getElementById("indOnlyActiveSwitch").checked;
 
-if (isset($_GET['debug'])) {
-    $response['debug'] = [
-        'ruta_encontrada' => $xlsxPath,
-        'hoja_leida'      => $sheetTarget,
-        'header_found'    => $headerFound,
-        'columnas'        => ['fecha' => $colFecha, 'tipo' => $colTipo, 'dni' => $colDni],
-        'muestra_filas'   => $sampleRows
-    ];
-}
+      const base = hideRet
+        ? industryRecords.filter(r => r.estado_excel !== "RETIRADO")
+        : industryRecords;
 
-echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+      document.getElementById("indStatTotal").textContent = base.length.toLocaleString("es-PE");
+      document.getElementById("indStatWorkers").textContent = `${new Set(base.map(r => r.d)).size} trabajadores`;
+      document.getElementById("indStatVigentes").textContent = base.filter(r => r._estado.code === "VIGENTE").length.toLocaleString("es-PE");
+      document.getElementById("indStatPorVencer").textContent = base.filter(r => r._estado.code === "POR_VENCER").length.toLocaleString("es-PE");
+      document.getElementById("indStatVencidos").textContent = base.filter(r => r._estado.code === "VENCIDO").length.toLocaleString("es-PE");
+
+      const filtered = base.filter(r => {
+        if (courseF && r.t !== courseF) return false;
+        if (compF && r.empresa !== compF) return false;
+        if (statusF && r._estado.code !== statusF) return false;
+        if (!query) return true;
+        return r.d.includes(query) || normalizeText(r.n).includes(query);
+      });
+
+      document.getElementById("indStatFiltered").textContent = filtered.length.toLocaleString("es-PE");
+      const tbody = document.getElementById("indTableBody");
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-5 text-muted">No se encontraron registros con los filtros aplicados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const est = r._estado;
+        const condBadge = r.estado_excel === "VIGENTE"
+          ? `<span class="badge bg-success-subtle text-success border border-success-subtle">VIGENTE</span>`
+          : (r.estado_excel === "RETIRADO"
+              ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">RETIRADO</span>`
+              : `<span class="badge bg-light text-secondary border">${r.estado_excel || "-"}</span>`);
+
+        return `
+          <tr>
+            <td class="ps-3"><span class="badge bg-light text-dark border font-monospace">${r.d}</span></td>
+            <td class="fw-semibold text-dark">${r.n}</td>
+            <td class="fw-medium text-primary-emphasis">${r.t}</td>
+            <td>${r.isem ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">${r.isem}</span>` : `<span class="text-muted">-</span>`}</td>
+            <td class="small text-secondary">${r.empresa || "-"}</td>
+            <td class="text-nowrap text-secondary">${r.f || "-"}</td>
+            <td class="text-nowrap fw-medium text-dark">${r.v || "-"}</td>
+            <td class="text-nowrap"><span class="badge ${est.badgeClass} rounded-pill px-2 py-1 fw-semibold">${est.label}</span></td>
+            <td class="text-center pe-3 text-nowrap">${condBadge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("manualXlsxInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append("excel_file", file);
+
+      const btnSync = document.getElementById("btnSyncSharePoint");
+      btnSync.disabled = true;
+      btnSync.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Procesando Excel...`;
+
+      try {
+        const res = await fetch("sync_sharepoint.php", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin"
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Error al procesar Excel");
+
+        industryRecords = (data.registros || []).map(r => ({ ...r, _estado: calcularEstado(r.vi) }));
+        industryLoaded = true;
+        document.getElementById("indSyncStatus").textContent = `Actualizado: ${data.actualizado} (${data.fuente}) • ${industryRecords.length} registros`;
+        document.getElementById("indWarningBox").classList.add("d-none");
+        populateIndustryFilters(industryRecords);
+        renderIndustryTable();
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btnSync.disabled = false;
+        btnSync.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora`;
+        e.target.value = "";
+      }
+    });
+
+    async function init() {
+      try {
+        const [resIsem, resEmo] = await Promise.all([
+          fetch(`datos_protegidos.php?v=${Date.now()}`, { credentials: "same-origin" }),
+          fetch(`emo_data.php?v=${Date.now()}`, { credentials: "same-origin" }).catch(() => null)
+        ]);
+
+        if (resIsem.status === 403 || resIsem.status === 401) {
+          window.location.href = "login.php";
+          return;
+        }
+        if (!resIsem.ok) throw new Error(`HTTP ${resIsem.status}`);
+        const data = await resIsem.json();
+
+        if (resEmo && resEmo.ok) {
+          const emoJson = await resEmo.json();
+          emoMap = emoJson.emo_map || {};
+        }
+
+        personalMap = data.personal_map || {};
+        rawRecords = (data.registros || []).map(r => {
+          const vencInfo = resolverVencimientoIsem(r);
+          return {
+            ...r,
+            m: vencInfo.m,
+            v: vencInfo.v,
+            vi: vencInfo.vi,
+            _estado: calcularEstado(vencInfo.vi),
+            _family: getCourseFamily(r.t),
+            _ts: parseFechaToTimestamp(r.f)
+          };
+        });
+
+        document.getElementById("badgeUpdate").innerHTML = `<i class="bi bi-clock-history"></i> Actualizado: ${data.actualizado || "OK"}`;
+
+        buildWorkersAndCatalog();
+        renderWorkersDirectory();
+      } catch (err) {
+        workersTableBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="text-center py-4 text-danger">
+              <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
+            </td>
+          </tr>`;
+      }
+    }
+
+    searchInput.addEventListener("input", renderWorkersDirectory);
+    workerStatusFilter.addEventListener("change", renderWorkersDirectory);
+    switchActiveWorkers.addEventListener("change", renderWorkersDirectory);
+    switchDetailLatestOnly.addEventListener("change", renderWorkerDetailCourses);
+
+    btnClear.addEventListener("click", () => {
+      searchInput.value = "";
+      workerStatusFilter.value = "";
+      switchActiveWorkers.checked = false;
+      renderWorkersDirectory();
+    });
+
+    document.getElementById("indSearchInput").addEventListener("input", renderIndustryTable);
+    document.getElementById("indCourseFilter").addEventListener("change", renderIndustryTable);
+    document.getElementById("indCompanyFilter").addEventListener("change", renderIndustryTable);
+    document.getElementById("indStatusFilter").addEventListener("change", renderIndustryTable);
+    document.getElementById("indOnlyActiveSwitch").addEventListener("change", renderIndustryTable);
+    document.getElementById("indBtnClear").addEventListener("click", () => {
+      document.getElementById("indSearchInput").value = "";
+      document.getElementById("indCourseFilter").value = "";
+      document.getElementById("indCompanyFilter").value = "";
+      document.getElementById("indStatusFilter").value = "";
+      document.getElementById("indOnlyActiveSwitch").checked = false;
+      renderIndustryTable();
+    });
+
+    init();
+  </script>
+</body>
+</html>
