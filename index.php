@@ -52,15 +52,17 @@ if (!isset($_SESSION['usuario_dni'])) {
       background-color: #f5dde4 !important;
       color: #1e293b;
       font-weight: 700;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       border-bottom: 2px solid #e5c3ce;
       white-space: nowrap;
-      padding-top: 0.65rem;
-      padding-bottom: 0.65rem;
+      padding: 0.6rem 0.4rem;
+    }
+    .matrix-tbody td {
+      padding: 0.55rem 0.4rem;
     }
     .matrix-icon {
       color: #b91c48;
-      font-size: 1rem;
+      font-size: 0.95rem;
       display: block;
       line-height: 1.1;
       margin-bottom: 2px;
@@ -69,19 +71,19 @@ if (!isset($_SESSION['usuario_dni'])) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       color: #fff;
       vertical-align: middle;
-      margin-left: 4px;
+      margin-left: 3px;
     }
     .matrix-dot-vigente { background-color: #16a34a; }
     .matrix-dot-porvencer { background-color: #f59e0b; }
     .matrix-dot-vencido { background-color: #dc2626; }
     .matrix-cell-date {
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       font-weight: 500;
       color: #334155;
       white-space: nowrap;
@@ -130,7 +132,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     </div>
   </nav>
 
-  <main class="container-fluid px-3 px-xl-4 py-4">
+  <main class="container-fluid px-2 px-xl-4 py-4">
 
     <!-- =================================================================== -->
     <!-- MÓDULO 1: CERTIFICADOS ISEM + EMO (MATRIZ + FICHA + FALTANTES)      -->
@@ -138,7 +140,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     <div id="moduleIsem">
 
       <!-- VISTA 1: DIRECTORIO DE PERSONAL EN FORMATO MATRIZ -->
-      <div id="directoryView" class="container-xxl px-0">
+      <div id="directoryView" class="container-fluid px-0">
         <div class="row g-3 mb-4">
           <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm rounded-3 h-100 border-start border-primary border-4 stat-card" onclick="filtrarPorTarjeta('')">
@@ -211,7 +213,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 48536956, YSTAY, MECANICO..." autocomplete="off" />
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA, MECANICO..." autocomplete="off" />
                 </div>
               </div>
 
@@ -250,26 +252,31 @@ if (!isset($_SESSION['usuario_dni'])) {
                 <span><span class="matrix-status-dot matrix-dot-vigente me-1"><i class="bi bi-check"></i></span>Vigente</span>
                 <span><span class="matrix-status-dot matrix-dot-porvencer me-1"><i class="bi bi-exclamation"></i></span>Por vencer (≤30d)</span>
                 <span><span class="matrix-status-dot matrix-dot-vencido me-1"><i class="bi bi-x"></i></span>Vencido</span>
-                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver ficha y PDFs</span>
+                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver DNI, ficha y PDFs</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Tabla Matriz Compacta (10 columnas incluyendo EMO) -->
+        <!-- Tabla Matriz -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead class="matrix-thead">
                 <tr>
-                  <th class="ps-3 text-center" style="width: 50px;">N.°</th>
-                  <th style="width: 98px;">DNI</th>
-                  <th>Trabajador</th>
+                  <th class="ps-3">Trabajador</th>
                   <th class="text-center">
                     <i class="bi bi-heart-pulse-fill matrix-icon"></i>
-                    EMO (Venc.)
+                    EMO
                   </th>
-                  <th class="text-center">Inducción</th>
+                  <th class="text-center">
+                    <i class="bi bi-clipboard-check-fill matrix-icon"></i>
+                    Inducción General
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-lock-fill matrix-icon"></i>
+                    LOTOTO
+                  </th>
                   <th class="text-center">
                     <i class="bi bi-ladder matrix-icon"></i>
                     Altura
@@ -279,22 +286,30 @@ if (!isset($_SESSION['usuario_dni'])) {
                     EC
                   </th>
                   <th class="text-center">
-                    <i class="bi bi-lock-fill matrix-icon"></i>
-                    LOTOTO
-                  </th>
-                  <th class="text-center">
                     <i class="bi bi-fire matrix-icon"></i>
                     Caliente
                   </th>
-                  <th class="text-center pe-3">
+                  <th class="text-center">
                     <i class="bi bi-diagram-2-fill matrix-icon"></i>
                     Izaje
                   </th>
+                  <th class="text-center">
+                    <i class="bi bi-gear-wide-connected matrix-icon"></i>
+                    Tecles
+                  </th>
+                  <th class="text-center">
+                    <i class="bi bi-link-45deg matrix-icon"></i>
+                    Polipastos
+                  </th>
+                  <th class="text-center pe-3">
+                    <i class="bi bi-person-badge-fill matrix-icon"></i>
+                    Inducción Minera
+                  </th>
                 </tr>
               </thead>
-              <tbody id="workersTableBody" class="small bg-white">
+              <tbody id="workersTableBody" class="matrix-tbody small bg-white">
                 <tr>
-                  <td colspan="10" class="text-center py-5 text-muted">
+                  <td colspan="11" class="text-center py-5 text-muted">
                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                     Cargando matriz de personal y EMO...
                   </td>
@@ -891,10 +906,12 @@ if (!isset($_SESSION['usuario_dni'])) {
       return Array.from(latestMap.values());
     }
 
-    function getMatrixCourseForWorker(courses, keywords) {
+    function getMatrixCourseForWorker(courses, keywords, excludeKeywords = []) {
       return courses.find(c => {
         const fam = c._family;
-        return keywords.some(kw => fam.includes(kw));
+        const matches = keywords.some(kw => fam.includes(kw));
+        const excluded = excludeKeywords.some(ex => fam.includes(ex));
+        return matches && !excluded;
       }) || null;
     }
 
@@ -921,15 +938,15 @@ if (!isset($_SESSION['usuario_dni'])) {
       return `<td class="text-center matrix-cell-date" title="${tooltip}">${emoInfo.venc}${dotHtml}</td>`;
     }
 
-    function renderMatrixCourseCell(course, showDot = true, fullYear = false) {
+    function renderMatrixCourseCell(course, showDot = true, fullYear = false, extraClass = "") {
       if (!course) {
-        return `<td class="text-center text-muted">-</td>`;
+        return `<td class="text-center text-muted ${extraClass}">-</td>`;
       }
       const dateText = formatMatrixDate(course.v || course.f, fullYear);
       if (!showDot) {
-        return `<td class="text-center matrix-cell-date">${dateText}</td>`;
+        return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}</td>`;
       }
-      return `<td class="text-center matrix-cell-date">${dateText}${renderDotByEstado(course._estado)}</td>`;
+      return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}${renderDotByEstado(course._estado)}</td>`;
     }
 
     function buildWorkersAndCatalog() {
@@ -1004,12 +1021,15 @@ if (!isset($_SESSION['usuario_dni'])) {
           totalCatalogCount,
           missingCourses,
           matrixCols: {
-            induccion: getMatrixCourseForWorker(w.latestCourses, ["induccion"]),
+            induccionGeneral: getMatrixCourseForWorker(w.latestCourses, ["induccion general", "seguridad y salud en el trabajo"]),
+            lototo: getMatrixCourseForWorker(w.latestCourses, ["aislamiento", "lototo", "bloqueo"]),
             altura: getMatrixCourseForWorker(w.latestCourses, ["altura"]),
             ec: getMatrixCourseForWorker(w.latestCourses, ["confinado"]),
-            lototo: getMatrixCourseForWorker(w.latestCourses, ["aislamiento", "lototo", "bloqueo"]),
             caliente: getMatrixCourseForWorker(w.latestCourses, ["caliente"]),
-            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje"])
+            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje"]),
+            tecles: getMatrixCourseForWorker(w.latestCourses, ["tecle"]),
+            polipastos: getMatrixCourseForWorker(w.latestCourses, ["polipasto"]),
+            induccionMinera: getMatrixCourseForWorker(w.latestCourses, ["induccion minera", "minera"])
           }
         };
       }).sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -1065,7 +1085,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (filtered.length === 0) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="10" class="text-center py-5 text-muted">
+            <td colspan="11" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-3 d-block mb-2"></i>
               No se encontraron trabajadores con los filtros seleccionados.
             </td>
@@ -1073,20 +1093,21 @@ if (!isset($_SESSION['usuario_dni'])) {
         return;
       }
 
-      workersTableBody.innerHTML = filtered.map((w, index) => {
+      workersTableBody.innerHTML = filtered.map(w => {
         const cols = w.matrixCols;
         return `
-          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="Clic para abrir ficha completa y PDFs">
-            <td class="ps-3 text-center text-secondary fw-medium">${index + 1}</td>
-            <td class="font-monospace text-dark">${w.dni}</td>
-            <td class="fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
+          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni} • Clic para abrir ficha completa y PDFs">
+            <td class="ps-3 fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
             ${renderMatrixEmoCell(w.emo)}
-            ${renderMatrixCourseCell(cols.induccion, false, true)}
+            ${renderMatrixCourseCell(cols.induccionGeneral, true, false)}
+            ${renderMatrixCourseCell(cols.lototo, true, false)}
             ${renderMatrixCourseCell(cols.altura, true, false)}
             ${renderMatrixCourseCell(cols.ec, true, false)}
-            ${renderMatrixCourseCell(cols.lototo, true, false)}
             ${renderMatrixCourseCell(cols.caliente, true, false)}
             ${renderMatrixCourseCell(cols.izaje, true, false)}
+            ${renderMatrixCourseCell(cols.tecles, true, false)}
+            ${renderMatrixCourseCell(cols.polipastos, true, false)}
+            ${renderMatrixCourseCell(cols.induccionMinera, true, false, "pe-3")}
           </tr>
         `;
       }).join("");
@@ -1543,7 +1564,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       } catch (err) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="10" class="text-center py-4 text-danger">
+            <td colspan="11" class="text-center py-4 text-danger">
               <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
             </td>
           </tr>`;
