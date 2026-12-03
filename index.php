@@ -838,17 +838,33 @@ if (!isset($_SESSION['usuario_dni'])) {
       return 0;
     }
 
-    function resolverVencimientoIsem(record) {
-      const nombreNorm = normalizeText(record.t);
-      const esInduccionGeneral =
-        nombreNorm.includes("induccion general") ||
-        nombreNorm.includes("seguridad y salud en el trabajo");
+    function getMesesVigenciaPorCurso(courseName) {
+      const nombreNorm = normalizeText(courseName);
 
-      const meses = esInduccionGeneral ? 24 : (Number(record.m) || 12);
-
-      if (!esInduccionGeneral && record.vi && record.v && record.m) {
-        return { m: record.m, v: record.v, vi: record.vi };
+      // Aislamiento de energía = 1 año (12 meses)
+      if (nombreNorm.includes("aislamiento") || nombreNorm.includes("lototo") || nombreNorm.includes("bloqueo")) {
+        return 12;
       }
+
+      // Cursos de 2 años (24 meses): Inducción General, Caliente, Confinado, Altura e Izaje de Cargas
+      if (
+        nombreNorm.includes("induccion general") ||
+        nombreNorm.includes("seguridad y salud en el trabajo") ||
+        nombreNorm.includes("caliente") ||
+        nombreNorm.includes("confinado") ||
+        nombreNorm.includes("altura") ||
+        nombreNorm.includes("carga") ||
+        nombreNorm.includes("izaje")
+      ) {
+        return 24;
+      }
+
+      // Resto de capacitaciones (Tecles, Polipastos, Inducción Minera, etc.) = 1 año (12 meses)
+      return 12;
+    }
+
+    function resolverVencimientoIsem(record) {
+      const meses = getMesesVigenciaPorCurso(record.t);
 
       if (!record.f) {
         return { m: meses, v: "-", vi: "" };
@@ -1042,7 +1058,7 @@ if (!isset($_SESSION['usuario_dni'])) {
             altura: getMatrixCourseForWorker(w.latestCourses, ["altura"]),
             ec: getMatrixCourseForWorker(w.latestCourses, ["confinado"]),
             caliente: getMatrixCourseForWorker(w.latestCourses, ["caliente"]),
-            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje"]),
+            izaje: getMatrixCourseForWorker(w.latestCourses, ["izaje", "carga"]),
             tecles: getMatrixCourseForWorker(w.latestCourses, ["tecle"]),
             polipastos: getMatrixCourseForWorker(w.latestCourses, ["polipasto"]),
             induccionMinera: getMatrixCourseForWorker(w.latestCourses, ["induccion minera", "minera"])
