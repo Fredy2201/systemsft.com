@@ -25,6 +25,11 @@ CURSOS_OBLIGATORIOS_HASTA_IZAJE = [
     ("IZAJE", ["IZAJE", "CARGA"]),
 ]
 
+# Cursos puntuales que NO deben evaluarse como vencimientos
+CURSOS_IGNORADOS = [
+    "PARADA",
+]
+
 
 def cargar_config_rutas() -> dict:
     defaults = {
@@ -60,6 +65,18 @@ def normalizar_texto(texto: str) -> str:
     texto = unicodedata.normalize("NFD", str(texto))
     texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
     return re.sub(r"\s+", " ", texto).strip().upper()
+
+
+def es_curso_ignorado(nombre_curso: str) -> bool:
+    norm = normalizar_texto(nombre_curso)
+    return any(ign in norm for ign in CURSOS_IGNORADOS)
+
+
+def separar_nombre_y_horario(texto_linea: str) -> str:
+    """Elimina horarios entre paréntesis o sueltos al final de la línea, ej: (22:00 - 6:00)."""
+    sin_horario = re.sub(r"\(\s*\d{1,2}:\d{2}.*?\)", "", texto_linea)
+    sin_horario = re.sub(r"\b\d{1,2}:\d{2}\s*(?:[-–]|a|A)\s*\d{1,2}:\d{2}\b", "", sin_horario)
+    return re.sub(r"\s+", " ", sin_horario).strip()
 
 
 def limpiar_familia_curso(nombre_curso: str) -> str:
@@ -233,6 +250,10 @@ def construir_indice_trabajadores(
         if not dni or dni == "00000000" or not curso or not f_emision:
             continue
 
+        # Ignorar capacitaciones puntuales (ej. Inducción por Parada)
+        if es_curso_ignorado(curso):
+            continue
+
         if dni not in por_dni:
             if not nombre:
                 continue
@@ -303,11 +324,12 @@ def construir_indice_trabajadores(
 
 
 # ==============================================================================
-# DIBUJO DE RESALTADOS EN EL PDF
+# DIBUJO DE RESALTADOS EN EL PDF (RECORTANDO EL HORARIO)
 # ==============================================================================
 def resaltar_nombre_y_etiqueta(
     page: fitz.Page,
     bbox_nombre: fitz.Rect,
+    bbox_linea_completa: fitz.Rect,
     texto_etiqueta: str,
     fill_nombre: tuple,
     border_nombre: tuple,
@@ -330,10 +352,10 @@ def resaltar_nombre_y_etiqueta(
     )
 
     ancho_texto = fitz.get_text_length(texto_etiqueta, fontname="hebo", fontsize=fontsize)
-    x_badge0 = bbox_nombre.x1 + 5
-    y_badge0 = bbox_nombre.y0 - 0.5
+    x_badge0 = bbox_linea_completa.x1 + 5
+    y_badge0 = bbox_linea_completa.y0 - 0.5
     x_badge1 = x_badge0 + ancho_texto + 6
-    y_badge1 = bbox_nombre.y1 + 0.8
+    y_badge1 = bbox_linea_completa.y1 + 0.8
 
     rect_badge = fitz.Rect(x_badge0, y_badge0, x_badge1, y_badge1)
     page.draw_rect(
@@ -345,7 +367,7 @@ def resaltar_nombre_y_etiqueta(
     )
 
     page.insert_text(
-        fitz.Point(x_badge0 + 3, bbox_nombre.y1 - 1.3),
+        fitz.Point(x_badge0 + 3, bbox_linea_completa.y1 - 1.3),
         texto_etiqueta,
         fontsize=fontsize,
         fontname="hebo",
@@ -429,18 +451,26 @@ def auditar_pdf_programacion(
             if block.get("type") != 0:
                 continue
             for line in block.get("lines", []):
-                bbox = fitz.Rect(line["bbox"])
-                centro_x = (bbox.x0 + bbox.x1) / 2
+                bbox_linea = fitz.Rect(line["bbox"])
+                centro_x = (bbox_linea.x0 + bbox_linea.x1) / 2
 
                 if not (x_min_personal <= centro_x <= x_max_personal):
                     continue
 
                 texto_linea = " ".join(span["text"] for span in line["spans"]).strip()
-                linea_norm = normalizar_texto(texto_linea)
+                solo_nombre = separar_nombre_y_horario(texto_linea)
+                linea_norm = normalizar_texto(solo_nombre)
 
                 trabajador = buscar_trabajador_en_linea(linea_norm, trabajadores)
                 if not trabajador:
                     continue
+
+                if len(solo_nombre) < len(texto_linea) and len(texto_linea) > 0:
+                    proporcion = len(solo_nombre) / len(texto_linea)
+                    x1_nombre = bbox_linea.x0 + (bbox_linea.width * proporcion)
+                    bbox_nombre = fitz.Rect(bbox_linea.x0, bbox_linea.y0, x1_nombre, bbox_linea.y1)
+                else:
+                    bbox_nombre = bbox_linea
 
                 total_encontrados += 1
                 vencidos = trabajador["vencidos"]
@@ -461,7 +491,8 @@ def auditar_pdf_programacion(
                     etiqueta = " | ".join(partes)
                     resaltar_nombre_y_etiqueta(
                         page=page,
-                        bbox_nombre=bbox,
+                        bbox_nombre=bbox_nombre,
+                        bbox_linea_completa=bbox_linea,
                         texto_etiqueta=etiqueta,
                         fill_nombre=(1.0, 0.78, 0.78),
                         border_nombre=(0.86, 0.12, 0.12),
@@ -481,7 +512,8 @@ def auditar_pdf_programacion(
                     etiqueta = " | ".join(partes)
                     resaltar_nombre_y_etiqueta(
                         page=page,
-                        bbox_nombre=bbox,
+                        bbox_nombre=bbox_nombre,
+                        bbox_linea_completa=bbox_linea,
                         texto_etiqueta=etiqueta,
                         fill_nombre=(1.0, 0.94, 0.65),
                         border_nombre=(0.85, 0.55, 0.0),
@@ -496,7 +528,8 @@ def auditar_pdf_programacion(
                     etiqueta = "FALTA: " + ", ".join(faltantes)
                     resaltar_nombre_y_etiqueta(
                         page=page,
-                        bbox_nombre=bbox,
+                        bbox_nombre=bbox_nombre,
+                        bbox_linea_completa=bbox_linea,
                         texto_etiqueta=etiqueta,
                         fill_nombre=(0.82, 0.91, 1.0),
                         border_nombre=(0.15, 0.42, 0.85),
@@ -509,7 +542,8 @@ def auditar_pdf_programacion(
                 else:
                     resaltar_nombre_y_etiqueta(
                         page=page,
-                        bbox_nombre=bbox,
+                        bbox_nombre=bbox_nombre,
+                        bbox_linea_completa=bbox_linea,
                         texto_etiqueta="OK (Completo)",
                         fill_nombre=(0.82, 0.97, 0.86),
                         border_nombre=(0.10, 0.62, 0.28),
