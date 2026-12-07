@@ -210,11 +210,11 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Panel de Búsqueda de Personal -->
+        <!-- Panel de Búsqueda de Personal y Capacitación -->
         <div class="card border-0 shadow-sm rounded-3 mb-4">
           <div class="card-body p-3 p-md-4">
             <div class="row g-3 align-items-end">
-              <div class="col-12 col-lg-6">
+              <div class="col-12 col-lg-4">
                 <label for="searchInput" class="form-label fw-semibold small text-secondary">
                   Buscar Trabajador por DNI, Apellidos o Cargo
                 </label>
@@ -224,7 +224,16 @@ if (!isset($_SESSION['usuario_dni'])) {
                 </div>
               </div>
 
-              <div class="col-12 col-md-8 col-lg-4">
+              <div class="col-12 col-md-6 col-lg-3">
+                <label for="courseCatalogFilter" class="form-label fw-semibold small text-secondary">
+                  Filtrar por Capacitación (ISEM)
+                </label>
+                <select class="form-select" id="courseCatalogFilter">
+                  <option value="">Todas las capacitaciones</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6 col-lg-3">
                 <label for="workerStatusFilter" class="form-label fw-semibold small text-secondary">
                   Filtrar Personal por Situación
                 </label>
@@ -238,7 +247,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                 </select>
               </div>
 
-              <div class="col-12 col-md-4 col-lg-2 d-grid">
+              <div class="col-12 col-lg-2 d-grid">
                 <button class="btn btn-outline-secondary fw-semibold" id="btnClear" type="button">
                   <i class="bi bi-eraser-fill me-1"></i>Limpiar
                 </button>
@@ -392,9 +401,19 @@ if (!isset($_SESSION['usuario_dni'])) {
               <i class="bi bi-patch-check-fill text-success fs-5"></i>
               <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones Registradas (ISEM)</h5>
             </div>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3" id="detailCompletedCount">
-              0 cursos
-            </span>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+              <div class="input-group input-group-sm" style="width: 260px;">
+                <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control" id="detailCourseSearchInput" placeholder="Buscar capacitación..." autocomplete="off">
+                <button class="btn btn-outline-secondary d-none" type="button" id="btnClearDetailSearch" title="Limpiar búsqueda">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3" id="detailCompletedCount">
+                0 cursos
+              </span>
+            </div>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -704,9 +723,12 @@ if (!isset($_SESSION['usuario_dni'])) {
     const directoryView = document.getElementById("directoryView");
     const workerDetailView = document.getElementById("workerDetailView");
     const searchInput = document.getElementById("searchInput");
+    const courseCatalogFilter = document.getElementById("courseCatalogFilter");
     const workerStatusFilter = document.getElementById("workerStatusFilter");
     const switchActiveWorkers = document.getElementById("switchActiveWorkers");
     const switchDetailLatestOnly = document.getElementById("switchDetailLatestOnly");
+    const detailCourseSearchInput = document.getElementById("detailCourseSearchInput");
+    const btnClearDetailSearch = document.getElementById("btnClearDetailSearch");
     const btnClear = document.getElementById("btnClear");
     const workersTableBody = document.getElementById("workersTableBody");
 
@@ -981,6 +1003,19 @@ if (!isset($_SESSION['usuario_dni'])) {
       return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}${renderDotByEstado(course._estado)}</td>`;
     }
 
+    function populateCatalogFilterDropdown() {
+      courseCatalogFilter.innerHTML = `<option value="">Todas las capacitaciones</option>`;
+      const sortedCatalog = Array.from(catalogFamilies.values()).sort((a, b) =>
+        a.label.localeCompare(b.label)
+      );
+      sortedCatalog.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.family;
+        opt.textContent = item.label;
+        courseCatalogFilter.appendChild(opt);
+      });
+    }
+
     function buildWorkersAndCatalog() {
       catalogFamilies.clear();
       rawRecords.forEach(r => {
@@ -992,6 +1027,8 @@ if (!isset($_SESSION['usuario_dni'])) {
           });
         }
       });
+
+      populateCatalogFilterDropdown();
 
       const latestAll = deduplicateRecords(rawRecords);
       const byDni = new Map();
@@ -1094,16 +1131,27 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     function renderWorkersDirectory() {
       const query = normalizeText(searchInput.value.trim());
+      const selectedCourseFamily = courseCatalogFilter.value;
       const statusMode = workerStatusFilter.value;
       const onlyActiveTareo = switchActiveWorkers.checked;
 
       const filtered = workersList.filter(w => {
         if (onlyActiveTareo && w.vigencia !== "SI") return false;
-        if (statusMode === "ALL_VIGENTE" && (w.vencidosCount > 0 || w.porVencerCount > 0)) return false;
-        if (statusMode === "HAS_POR_VENCER" && w.porVencerCount === 0) return false;
-        if (statusMode === "HAS_VENCIDO" && w.vencidosCount === 0) return false;
-        if (statusMode === "HAS_EMO_VENCIDO" && (!w.emo || (w.emo._estado.code !== "VENCIDO" && w.emo._estado.code !== "POR_VENCER"))) return false;
-        if (statusMode === "HAS_MISSING" && w.missingCourses.length === 0) return false;
+
+        // Filtro por capacitación seleccionada del catálogo
+        if (selectedCourseFamily) {
+          const courseMatch = w.latestCourses.find(c => c._family === selectedCourseFamily);
+          if (!courseMatch) return false;
+          if (statusMode === "ALL_VIGENTE" && courseMatch._estado.code !== "VIGENTE") return false;
+          if (statusMode === "HAS_POR_VENCER" && courseMatch._estado.code !== "POR_VENCER") return false;
+          if (statusMode === "HAS_VENCIDO" && courseMatch._estado.code !== "VENCIDO") return false;
+        } else {
+          if (statusMode === "ALL_VIGENTE" && (w.vencidosCount > 0 || w.porVencerCount > 0)) return false;
+          if (statusMode === "HAS_POR_VENCER" && w.porVencerCount === 0) return false;
+          if (statusMode === "HAS_VENCIDO" && w.vencidosCount === 0) return false;
+          if (statusMode === "HAS_EMO_VENCIDO" && (!w.emo || (w.emo._estado.code !== "VENCIDO" && w.emo._estado.code !== "POR_VENCER"))) return false;
+          if (statusMode === "HAS_MISSING" && w.missingCourses.length === 0) return false;
+        }
 
         if (!query) return true;
         return w.dni.includes(query) ||
@@ -1220,6 +1268,8 @@ if (!isset($_SESSION['usuario_dni'])) {
       const worker = workersList.find(w => w.dni === dni);
       if (!worker) return;
       selectedWorkerDni = dni;
+      detailCourseSearchInput.value = "";
+      btnClearDetailSearch.classList.add("d-none");
 
       directoryView.classList.add("d-none");
       workerDetailView.classList.remove("d-none");
@@ -1282,9 +1332,16 @@ if (!isset($_SESSION['usuario_dni'])) {
       const worker = workersList.find(w => w.dni === selectedWorkerDni);
       if (!worker) return;
 
-      detailVisibleRecords = switchDetailLatestOnly.checked
+      const courseQuery = normalizeText(detailCourseSearchInput.value.trim());
+      btnClearDetailSearch.classList.toggle("d-none", !courseQuery);
+
+      const baseRecords = switchDetailLatestOnly.checked
         ? [...worker.latestCourses]
         : [...worker.allCourses];
+
+      detailVisibleRecords = courseQuery
+        ? baseRecords.filter(r => normalizeText(r.t).includes(courseQuery))
+        : baseRecords;
 
       const priority = { VENCIDO: 1, POR_VENCER: 2, VIGENTE: 3, SIN_FECHA: 4 };
       detailVisibleRecords.sort((a, b) => (priority[a._estado.code] || 9) - (priority[b._estado.code] || 9));
@@ -1293,7 +1350,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       const tbody = document.getElementById("detailCoursesBody");
       if (detailVisibleRecords.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Sin capacitaciones registradas.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No se encontraron capacitaciones registradas con esa búsqueda.</td></tr>`;
         return;
       }
 
@@ -1331,15 +1388,24 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     function renderWorkerMissingCourses(worker) {
       const container = document.getElementById("detailMissingContainer");
-      const missing = worker.missingCourses;
+      const courseQuery = normalizeText(detailCourseSearchInput.value.trim());
+      const missing = courseQuery
+        ? worker.missingCourses.filter(item => normalizeText(item.label).includes(courseQuery))
+        : worker.missingCourses;
+
       document.getElementById("detailMissingCount").textContent = `${missing.length} faltante(s)`;
 
-      if (missing.length === 0) {
+      if (worker.missingCourses.length === 0) {
         container.innerHTML = `
           <div class="alert alert-success mb-0 d-flex align-items-center gap-2">
             <i class="bi bi-check-circle-fill fs-5"></i>
             <div><strong>¡Catálogo completo!</strong> Este trabajador cuenta con todas las capacitaciones registradas en el sistema.</div>
           </div>`;
+        return;
+      }
+
+      if (missing.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted small py-2">No hay capacitaciones pendientes que coincidan con la búsqueda.</div>`;
         return;
       }
 
@@ -1604,12 +1670,27 @@ if (!isset($_SESSION['usuario_dni'])) {
     }
 
     searchInput.addEventListener("input", renderWorkersDirectory);
+    courseCatalogFilter.addEventListener("change", renderWorkersDirectory);
     workerStatusFilter.addEventListener("change", renderWorkersDirectory);
     switchActiveWorkers.addEventListener("change", renderWorkersDirectory);
     switchDetailLatestOnly.addEventListener("change", renderWorkerDetailCourses);
 
+    detailCourseSearchInput.addEventListener("input", () => {
+      renderWorkerDetailCourses();
+      const worker = workersList.find(w => w.dni === selectedWorkerDni);
+      if (worker) renderWorkerMissingCourses(worker);
+    });
+
+    btnClearDetailSearch.addEventListener("click", () => {
+      detailCourseSearchInput.value = "";
+      renderWorkerDetailCourses();
+      const worker = workersList.find(w => w.dni === selectedWorkerDni);
+      if (worker) renderWorkerMissingCourses(worker);
+    });
+
     btnClear.addEventListener("click", () => {
       searchInput.value = "";
+      courseCatalogFilter.value = "";
       workerStatusFilter.value = "";
       switchActiveWorkers.checked = false;
       renderWorkersDirectory();
