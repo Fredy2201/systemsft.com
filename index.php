@@ -142,7 +142,7 @@ if (!isset($_SESSION['usuario_dni'])) {
   <main class="container-fluid px-2 px-xl-4 py-4">
 
     <!-- =================================================================== -->
-    <!-- MÓDULO 1: CERTIFICADOS ISEM + EMO (MATRIZ + FICHA + FALTANTES)      -->
+    <!-- MÓDULO 1: CERTIFICADOS ISEM + EMO (MATRIZ + FICHA CONSOLIDADA)      -->
     <!-- =================================================================== -->
     <div id="moduleIsem">
 
@@ -268,7 +268,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                 <span><span class="matrix-status-dot matrix-dot-vigente me-1"><i class="bi bi-check"></i></span>Vigente</span>
                 <span><span class="matrix-status-dot matrix-dot-porvencer me-1"><i class="bi bi-exclamation"></i></span>Por vencer (≤30d)</span>
                 <span><span class="matrix-status-dot matrix-dot-vencido me-1"><i class="bi bi-x"></i></span>Vencido</span>
-                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver DNI, ficha y PDFs</span>
+                <span class="ms-2 text-primary fw-medium"><i class="bi bi-hand-index-thumb me-1"></i>Clic en una fila para ver ficha consolidada y PDFs</span>
               </div>
             </div>
           </div>
@@ -349,7 +349,7 @@ if (!isset($_SESSION['usuario_dni'])) {
         </div>
       </div>
 
-      <!-- VISTA 2: PERFIL INDIVIDUAL DEL TRABAJADOR -->
+      <!-- VISTA 2: PERFIL INDIVIDUAL CONSOLIDADO DEL TRABAJADOR (ISEM + INDUSTRY/ADMIN) -->
       <div id="workerDetailView" class="container d-none">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <button type="button" class="btn btn-outline-dark btn-sm fw-semibold rounded-pill px-3" onclick="volverAlListado()">
@@ -370,9 +370,10 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- ALERTA AUTOMÁTICA DE CAPACITACIONES VENCIDAS / POR VENCER -->
+        <!-- ALERTA AUTOMÁTICA DE CAPACITACIONES VENCIDAS / POR VENCER (ISEM + EMO + INDUSTRY) -->
         <div id="workerExpiredAlertBox" class="d-none mb-4"></div>
 
+        <!-- Tarjeta Cabecera del Trabajador -->
         <div class="card border-0 shadow-sm rounded-3 mb-4 border-start border-primary border-4">
           <div class="card-body p-3 p-md-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -404,32 +405,41 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Capacitaciones Registradas -->
+        <!-- Barra de Buscador Unificado dentro de la Ficha -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
+          <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small fw-semibold text-secondary">
+              <i class="bi bi-funnel-fill text-primary me-1"></i>Filtrar todas las capacitaciones de este trabajador (ISEM, Industry/Admin y Faltantes):
+            </span>
+            <div class="input-group input-group-sm" style="width: 300px; max-width: 100%;">
+              <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+              <input type="text" class="form-control" id="detailCourseSearchInput" placeholder="Ej. altura, iperc, manejo, horno..." autocomplete="off">
+              <button class="btn btn-outline-secondary d-none" type="button" id="btnClearDetailSearch" title="Limpiar búsqueda">
+                <i class="bi bi-x"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOQUE 1: Capacitaciones Registradas (ISEM) -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4">
           <div class="card-header bg-white py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-patch-check-fill text-success fs-5"></i>
-              <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones Registradas (ISEM)</h5>
-            </div>
-
-            <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
-              <div class="input-group input-group-sm" style="width: 260px;">
-                <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" class="form-control" id="detailCourseSearchInput" placeholder="Buscar capacitación..." autocomplete="off">
-                <button class="btn btn-outline-secondary d-none" type="button" id="btnClearDetailSearch" title="Limpiar búsqueda">
-                  <i class="bi bi-x"></i>
-                </button>
+              <div>
+                <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones Registradas (ISEM)</h5>
+                <small class="text-muted">Certificados oficiales ISEM con respaldo PDF descargable</small>
               </div>
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3" id="detailCompletedCount">
-                0 cursos
-              </span>
             </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3" id="detailCompletedCount">
+              0 cursos
+            </span>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead class="table-light text-uppercase small text-secondary">
                 <tr>
-                  <th class="ps-3">Capacitación (Catálogo)</th>
+                  <th class="ps-3">Capacitación (Catálogo ISEM)</th>
                   <th>Emisión</th>
                   <th>Vencimiento</th>
                   <th>Estado</th>
@@ -442,13 +452,44 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Capacitaciones No Llevadas -->
+        <!-- BLOQUE 2: Capacitaciones Industry / Administración (Cruce Consolidado SharePoint) -->
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4 border-start border-info border-4">
+          <div class="card-header bg-white py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-award-fill text-info-emphasis fs-5"></i>
+              <div>
+                <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones Industry / Administración (SharePoint)</h5>
+                <small class="text-muted">Cruce automático por DNI con la hoja CUADRO de Administración / Industry</small>
+              </div>
+            </div>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3" id="detailIndustryCount">
+              0 cursos
+            </span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-uppercase small text-secondary">
+                <tr>
+                  <th class="ps-3">Tipo de Capacitación (Industry / Admin)</th>
+                  <th>Empresa Certificadora</th>
+                  <th>Obs. ISEM</th>
+                  <th>Emisión</th>
+                  <th>Vencimiento</th>
+                  <th class="pe-3">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="detailIndustryBody" class="small"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BLOQUE 3: Capacitaciones No Llevadas (Catálogo ISEM) -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
           <div class="card-header bg-white py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-exclamation-diamond-fill text-warning-emphasis fs-5"></i>
               <div>
-                <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones No Llevadas / Pendientes del Catálogo</h5>
+                <h5 class="mb-0 fw-bold text-dark fs-6">Capacitaciones No Llevadas / Pendientes del Catálogo ISEM</h5>
                 <small class="text-muted">Comparado contra el catálogo general de cursos ISEM registrados en el sistema</small>
               </div>
             </div>
@@ -755,6 +796,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     const resolvedPhotoCache = {};
 
     let industryLoaded = false;
+    let industryLoadingPromise = null;
     let industryRecords = [];
 
     const directoryView = document.getElementById("directoryView");
@@ -898,13 +940,11 @@ if (!isset($_SESSION['usuario_dni'])) {
       spinner.classList.remove("d-none");
       showModalSafe("constanciaModal");
 
-      // Cargar logo y fotografía del trabajador en paralelo
       const [logoImg, workerPhoto] = await Promise.all([
         loadImageSafe("img/LOGO-2.png"),
         resolveWorkerPhotoForCanvas(worker.dni)
       ]);
 
-      // Listado estricto de las 9 capacitaciones de Alto Riesgo / Críticas (EXCLUYENDO EMO)
       const cols = worker.matrixCols;
       const highRiskItems = [
         { label: "Inducción General de Seguridad y Salud", course: cols.induccionGeneral },
@@ -925,24 +965,19 @@ if (!isset($_SESSION['usuario_dni'])) {
       canvas.height = H;
       const ctx = canvas.getContext("2d");
 
-      // 1. Fondo general
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(0, 0, W, H);
 
-      // Marco exterior sutil
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 3;
       ctx.strokeRect(12, 12, W - 24, H - 24);
 
-      // 2. Cabecera Corporativa Azul Marino
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(12, 12, W - 24, 155);
 
-      // Franja roja institucional inferior en cabecera
       ctx.fillStyle = "#b91c48";
       ctx.fillRect(12, 162, W - 24, 7);
 
-      // Logo circular blanco
       ctx.save();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
@@ -953,7 +988,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       }
       ctx.restore();
 
-      // Textos de cabecera
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
       ctx.fillText("MANTENIMIENTO Y SUPERVISIÓN S.A.", 155, 74);
@@ -969,7 +1003,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       ctx.font = "14px 'Segoe UI', Arial, sans-serif";
       ctx.fillText(`Control de Habilitaciones • Fecha de consulta: ${fechaEmisionHoy}`, 155, 134);
 
-      // 3. Tarjeta de Datos del Trabajador
       drawRoundedRect(ctx, 36, 192, W - 72, 148, 14);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
@@ -977,11 +1010,9 @@ if (!isset($_SESSION['usuario_dni'])) {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Barra lateral azul en tarjeta trabajador
       ctx.fillStyle = "#2563eb";
       ctx.fillRect(36, 206, 6, 120);
 
-      // Foto o avatar por defecto
       ctx.save();
       drawRoundedRect(ctx, 58, 208, 108, 116, 10);
       ctx.clip();
@@ -997,18 +1028,15 @@ if (!isset($_SESSION['usuario_dni'])) {
       }
       ctx.restore();
 
-      // Nombre y datos del trabajador
       ctx.fillStyle = "#64748b";
       ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
       ctx.fillText("TRABAJADOR EVALUADO", 186, 224);
 
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 22px 'Segoe UI', Arial, sans-serif";
-      // Ajustar tamaño si el nombre es muy largo
       const nombreMostrar = worker.nombre.length > 36 ? worker.nombre.slice(0, 36) + "..." : worker.nombre;
       ctx.fillText(nombreMostrar, 186, 253);
 
-      // Badge DNI
       drawRoundedRect(ctx, 186, 267, 175, 30, 6);
       ctx.fillStyle = "#0f172a";
       ctx.fill();
@@ -1016,7 +1044,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       ctx.font = "bold 15px Consolas, monospace";
       ctx.fillText(`DNI: ${worker.dni}`, 200, 287);
 
-      // Badge Vigencia Tareo si existe
       if (worker.vigencia === "SI") {
         drawRoundedRect(ctx, 372, 267, 165, 30, 6);
         ctx.fillStyle = "#dcfce7";
@@ -1026,7 +1053,6 @@ if (!isset($_SESSION['usuario_dni'])) {
         ctx.fillText("PERSONAL VIGENTE", 387, 287);
       }
 
-      // Cargo
       ctx.fillStyle = "#475569";
       ctx.font = "15px 'Segoe UI', Arial, sans-serif";
       const cargoTexto = worker.cargo
@@ -1034,7 +1060,6 @@ if (!isset($_SESSION['usuario_dni'])) {
         : "Personal Operativo / Técnico";
       ctx.fillText(cargoTexto.slice(0, 58), 186, 321);
 
-      // 4. Encabezado de la Tabla de Capacitaciones de Alto Riesgo
       const tableTop = 365;
       drawRoundedRect(ctx, 36, tableTop, W - 72, 44, 8);
       ctx.fillStyle = "#f5dde4";
@@ -1046,13 +1071,11 @@ if (!isset($_SESSION['usuario_dni'])) {
       ctx.fillText("VENCIMIENTO", 535, tableTop + 27);
       ctx.fillText("ESTADO", 715, tableTop + 27);
 
-      // 5. Filas de las 9 capacitaciones
       let rowY = tableTop + 54;
       const rowH = 66;
       let vigentesTotal = 0;
 
       highRiskItems.forEach((item, index) => {
-        // Fondo alternado de fila
         drawRoundedRect(ctx, 36, rowY, W - 72, rowH - 6, 8);
         ctx.fillStyle = index % 2 === 0 ? "#ffffff" : "#f8fafc";
         ctx.fill();
@@ -1060,17 +1083,14 @@ if (!isset($_SESSION['usuario_dni'])) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Número de orden
         ctx.fillStyle = "#94a3b8";
         ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
         ctx.fillText(`${index + 1}.`, 52, rowY + 35);
 
-        // Nombre de la capacitación
         ctx.fillStyle = item.course ? "#0f172a" : "#64748b";
         ctx.font = item.course ? "bold 16px 'Segoe UI', Arial, sans-serif" : "15px 'Segoe UI', Arial, sans-serif";
         ctx.fillText(item.label, 80, rowY + 35);
 
-        // Fecha de vencimiento y estado
         let fechaText = "-";
         let statusLabel = "NO REGISTRADO";
         let pillBg = "#f1f5f9";
@@ -1096,12 +1116,10 @@ if (!isset($_SESSION['usuario_dni'])) {
           }
         }
 
-        // Columna Vencimiento
         ctx.fillStyle = item.course ? "#1e293b" : "#94a3b8";
         ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
         ctx.fillText(fechaText, 535, rowY + 35);
 
-        // Pill de Estado
         drawRoundedRect(ctx, 685, rowY + 14, 180, 32, 16);
         ctx.fillStyle = pillBg;
         ctx.fill();
@@ -1115,7 +1133,6 @@ if (!isset($_SESSION['usuario_dni'])) {
         rowY += rowH;
       });
 
-      // 6. Pie de Constancia con Resumen
       const footerY = rowY + 14;
       drawRoundedRect(ctx, 36, footerY, W - 72, 68, 10);
       ctx.fillStyle = "#0f172a";
@@ -1129,7 +1146,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       ctx.font = "13px 'Segoe UI', Arial, sans-serif";
       ctx.fillText("Documento informativo generado desde el Portal de Capacitaciones M&S (No incluye EMO).", 58, footerY + 52);
 
-      // Exportar a PNG y mostrar en el modal
       const dataUrl = canvas.toDataURL("image/png");
       const safeName = worker.nombre.replace(/\s+/g, "_");
       dlBtn.href = dataUrl;
@@ -1200,12 +1216,10 @@ if (!isset($_SESSION['usuario_dni'])) {
     function getMesesVigenciaPorCurso(courseName) {
       const nombreNorm = normalizeText(courseName);
 
-      // Aislamiento de energía = 1 año (12 meses)
       if (nombreNorm.includes("aislamiento") || nombreNorm.includes("lototo") || nombreNorm.includes("bloqueo")) {
         return 12;
       }
 
-      // Cursos de 2 años (24 meses): Inducción General, Caliente, Confinado, Altura e Izaje de Cargas
       if (
         nombreNorm.includes("induccion general") ||
         nombreNorm.includes("seguridad y salud en el trabajo") ||
@@ -1218,7 +1232,6 @@ if (!isset($_SESSION['usuario_dni'])) {
         return 24;
       }
 
-      // Resto de capacitaciones (Tecles, Polipastos, Inducción Minera, etc.) = 1 año (12 meses)
       return 12;
     }
 
@@ -1512,7 +1525,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       workersTableBody.innerHTML = filtered.map(w => {
         const cols = w.matrixCols;
         return `
-          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni} • Clic para abrir ficha completa y PDFs">
+          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni} • Clic para abrir ficha consolidada y PDFs">
             <td class="ps-3 fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
             ${renderMatrixEmoCell(w.emo)}
             ${renderMatrixCourseCell(cols.induccionGeneral, true, false)}
@@ -1536,6 +1549,11 @@ if (!isset($_SESSION['usuario_dni'])) {
       }).join("");
     }
 
+    function getWorkerIndustryCourses(dni) {
+      if (!industryLoaded || !Array.isArray(industryRecords)) return [];
+      return industryRecords.filter(r => String(r.d || "").trim() === String(dni).trim());
+    }
+
     function renderWorkerExpirationAlert(worker) {
       const alertBox = document.getElementById("workerExpiredAlertBox");
       const expiredList = worker.latestCourses.filter(c => c._estado.code === "VENCIDO");
@@ -1543,7 +1561,15 @@ if (!isset($_SESSION['usuario_dni'])) {
       const emoExpired = worker.emo && worker.emo._estado.code === "VENCIDO";
       const emoExpiring = worker.emo && worker.emo._estado.code === "POR_VENCER";
 
-      if (expiredList.length === 0 && expiringList.length === 0 && !emoExpired && !emoExpiring) {
+      const indCourses = getWorkerIndustryCourses(worker.dni);
+      const indExpired = indCourses.filter(c => c._estado.code === "VENCIDO");
+      const indExpiring = indCourses.filter(c => c._estado.code === "POR_VENCER");
+
+      if (
+        expiredList.length === 0 && expiringList.length === 0 &&
+        !emoExpired && !emoExpiring &&
+        indExpired.length === 0 && indExpiring.length === 0
+      ) {
         alertBox.classList.add("d-none");
         alertBox.innerHTML = "";
         return;
@@ -1551,7 +1577,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       let html = "";
 
-      if (expiredList.length > 0 || emoExpired) {
+      if (expiredList.length > 0 || emoExpired || indExpired.length > 0) {
         html += `
           <div class="alert alert-danger border-0 border-start border-danger border-4 shadow-sm rounded-3 mb-2" role="alert">
             <div class="d-flex align-items-start gap-3">
@@ -1568,7 +1594,13 @@ if (!isset($_SESSION['usuario_dni'])) {
                     </li>` : ""}
                   ${expiredList.map(c => `
                     <li class="mb-1">
-                      <strong>${c.t}</strong> — Venció el <strong>${c.v || "-"}</strong>
+                      <strong>[ISEM] ${c.t}</strong> — Venció el <strong>${c.v || "-"}</strong>
+                      <span class="badge bg-danger ms-1">Hace ${Math.abs(c._estado.dias)} día(s)</span>
+                    </li>
+                  `).join("")}
+                  ${indExpired.map(c => `
+                    <li class="mb-1">
+                      <strong>[Industry/Admin] ${c.t}</strong> — Venció el <strong>${c.v || "-"}</strong>
                       <span class="badge bg-danger ms-1">Hace ${Math.abs(c._estado.dias)} día(s)</span>
                     </li>
                   `).join("")}
@@ -1578,7 +1610,7 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>`;
       }
 
-      if (expiringList.length > 0 || emoExpiring) {
+      if (expiringList.length > 0 || emoExpiring || indExpiring.length > 0) {
         html += `
           <div class="alert alert-warning border-0 border-start border-warning border-4 shadow-sm rounded-3 mb-0" role="alert">
             <div class="d-flex align-items-start gap-3">
@@ -1594,7 +1626,12 @@ if (!isset($_SESSION['usuario_dni'])) {
                     </li>` : ""}
                   ${expiringList.map(c => `
                     <li>
-                      <strong>${c.t}</strong> — Vence el <strong>${c.v || "-"}</strong> (${c._estado.label})
+                      <strong>[ISEM] ${c.t}</strong> — Vence el <strong>${c.v || "-"}</strong> (${c._estado.label})
+                    </li>
+                  `).join("")}
+                  ${indExpiring.map(c => `
+                    <li>
+                      <strong>[Industry/Admin] ${c.t}</strong> — Vence el <strong>${c.v || "-"}</strong> (${c._estado.label})
                     </li>
                   `).join("")}
                 </ul>
@@ -1607,7 +1644,26 @@ if (!isset($_SESSION['usuario_dni'])) {
       alertBox.classList.remove("d-none");
     }
 
-    function abrirPerfilTrabajador(dni) {
+    function updateDetailSummaryPills(worker) {
+      const indCourses = getWorkerIndustryCourses(worker.dni);
+      const indVig = indCourses.filter(c => c._estado.code === "VIGENTE").length;
+      const indPorV = indCourses.filter(c => c._estado.code === "POR_VENCER").length;
+      const indVenc = indCourses.filter(c => c._estado.code === "VENCIDO").length;
+
+      const totalVig = worker.vigentesCount + indVig;
+      const totalPorV = worker.porVencerCount + indPorV;
+      const totalVenc = worker.vencidosCount + indVenc;
+
+      document.getElementById("detailSummaryPills").innerHTML = `
+        <span class="badge bg-success rounded-pill px-3 py-2">${totalVig} Vigente(s)</span>
+        ${totalPorV > 0 ? `<span class="badge bg-warning text-dark rounded-pill px-3 py-2">${totalPorV} Por vencer</span>` : ""}
+        ${totalVenc > 0 ? `<span class="badge bg-danger rounded-pill px-3 py-2">${totalVenc} Vencido(s)</span>` : ""}
+        ${indCourses.length > 0 ? `<span class="badge bg-info text-dark rounded-pill px-3 py-2">${indCourses.length} Industry/Admin</span>` : ""}
+        <span class="badge bg-secondary rounded-pill px-3 py-2">${worker.missingCourses.length} Faltante(s) ISEM</span>
+      `;
+    }
+
+    async function abrirPerfilTrabajador(dni) {
       const worker = workersList.find(w => w.dni === dni);
       if (!worker) return;
       selectedWorkerDni = dni;
@@ -1617,8 +1673,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       directoryView.classList.add("d-none");
       workerDetailView.classList.remove("d-none");
       window.scrollTo({ top: 0, behavior: "smooth" });
-
-      renderWorkerExpirationAlert(worker);
 
       document.getElementById("detailName").textContent = worker.nombre;
       document.getElementById("detailDni").textContent = `DNI: ${worker.dni}`;
@@ -1660,15 +1714,28 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (worker.sangre) extras.push(`<span><i class="bi bi-droplet-fill text-danger me-1"></i>Grupo: <strong>${worker.sangre}</strong></span>`);
       document.getElementById("detailExtraInfo").innerHTML = extras.join("");
 
-      document.getElementById("detailSummaryPills").innerHTML = `
-        <span class="badge bg-success rounded-pill px-3 py-2">${worker.vigentesCount} Vigente(s)</span>
-        ${worker.porVencerCount > 0 ? `<span class="badge bg-warning text-dark rounded-pill px-3 py-2">${worker.porVencerCount} Por vencer</span>` : ""}
-        ${worker.vencidosCount > 0 ? `<span class="badge bg-danger rounded-pill px-3 py-2">${worker.vencidosCount} Vencido(s)</span>` : ""}
-        <span class="badge bg-secondary rounded-pill px-3 py-2">${worker.missingCourses.length} Faltante(s)</span>
-      `;
-
+      renderWorkerExpirationAlert(worker);
+      updateDetailSummaryPills(worker);
       renderWorkerDetailCourses();
+      renderWorkerIndustryCourses(worker);
       renderWorkerMissingCourses(worker);
+
+      // Si aún no se cargó SharePoint Industry, cargarlo en segundo plano para completar la ficha consolidada
+      if (!industryLoaded) {
+        document.getElementById("detailIndustryBody").innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              <div class="spinner-border spinner-border-sm text-info me-2"></div>
+              Consultando registros en módulo Industry / Administración...
+            </td>
+          </tr>`;
+        await loadIndustryData(false, true);
+        if (selectedWorkerDni === dni) {
+          renderWorkerExpirationAlert(worker);
+          updateDetailSummaryPills(worker);
+          renderWorkerIndustryCourses(worker);
+        }
+      }
     }
 
     function renderWorkerDetailCourses() {
@@ -1693,7 +1760,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       const tbody = document.getElementById("detailCoursesBody");
       if (detailVisibleRecords.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No se encontraron capacitaciones registradas con esa búsqueda.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No se encontraron capacitaciones registradas en ISEM con esa búsqueda.</td></tr>`;
         return;
       }
 
@@ -1723,6 +1790,62 @@ if (!isset($_SESSION['usuario_dni'])) {
                   <i class="bi bi-download"></i>
                 </a>
               </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderWorkerIndustryCourses(worker) {
+      const tbody = document.getElementById("detailIndustryBody");
+      const countBadge = document.getElementById("detailIndustryCount");
+      const courseQuery = normalizeText(detailCourseSearchInput.value.trim());
+
+      const allInd = getWorkerIndustryCourses(worker.dni);
+      const filteredInd = courseQuery
+        ? allInd.filter(r =>
+            normalizeText(r.t).includes(courseQuery) ||
+            normalizeText(r.empresa).includes(courseQuery) ||
+            normalizeText(r.isem).includes(courseQuery)
+          )
+        : allInd;
+
+      const priority = { VENCIDO: 1, POR_VENCER: 2, VIGENTE: 3, SIN_FECHA: 4 };
+      filteredInd.sort((a, b) => (priority[a._estado.code] || 9) - (priority[b._estado.code] || 9));
+
+      countBadge.textContent = `${filteredInd.length} curso(s)`;
+
+      if (allInd.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              Este trabajador no registra capacitaciones adicionales en el cuadro de Industry / Administración.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      if (filteredInd.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              No se encontraron capacitaciones Industry / Admin que coincidan con la búsqueda.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredInd.map(r => {
+        const est = r._estado;
+        return `
+          <tr>
+            <td class="ps-3 fw-semibold text-primary-emphasis">${r.t}</td>
+            <td class="text-secondary">${r.empresa || "-"}</td>
+            <td>${r.isem ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">${r.isem}</span>` : `<span class="text-muted">-</span>`}</td>
+            <td class="text-nowrap text-secondary">${r.f || "-"}</td>
+            <td class="text-nowrap fw-medium text-dark">${r.v || "-"}</td>
+            <td class="text-nowrap pe-3">
+              <span class="badge ${est.badgeClass} rounded-pill px-2 py-1 fw-semibold">${est.label}</span>
             </td>
           </tr>
         `;
@@ -1798,7 +1921,11 @@ if (!isset($_SESSION['usuario_dni'])) {
     document.getElementById("btnPrevPdf").addEventListener("click", () => openPdfModal(currentModalIndex - 1));
     document.getElementById("btnNextPdf").addEventListener("click", () => openPdfModal(currentModalIndex + 1));
 
-    async function loadIndustryData(forceSync = false) {
+    async function loadIndustryData(forceSync = false, silent = false) {
+      if (industryLoadingPromise && !forceSync) {
+        return industryLoadingPromise;
+      }
+
       const btnSync = document.getElementById("btnSyncSharePoint");
       const statusEl = document.getElementById("indSyncStatus");
       const warnBox = document.getElementById("indWarningBox");
@@ -1814,38 +1941,52 @@ if (!isset($_SESSION['usuario_dni'])) {
         </td></tr>`;
       }
 
-      try {
-        const action = forceSync ? "sync" : "get";
-        const res = await fetch(`sync_sharepoint.php?action=${action}&v=${Date.now()}`, { credentials: "same-origin" });
-        const data = await res.json();
+      industryLoadingPromise = (async () => {
+        try {
+          const action = forceSync ? "sync" : "get";
+          const res = await fetch(`sync_sharepoint.php?action=${action}&v=${Date.now()}`, { credentials: "same-origin" });
+          const data = await res.json();
 
-        if (!res.ok || data.error) {
-          throw new Error(data.error || `HTTP ${res.status}`);
+          if (!res.ok || data.error) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+
+          if (data.warning) {
+            warnBox.textContent = `Aviso de sincronización: ${data.warning} (Mostrando última copia guardada).`;
+            warnBox.classList.remove("d-none");
+          }
+
+          industryRecords = (data.registros || []).map(r => ({
+            ...r,
+            _estado: calcularEstado(r.vi)
+          }));
+
+          industryLoaded = true;
+          statusEl.textContent = `Actualizado: ${data.actualizado} (${data.fuente}) • ${industryRecords.length} registros`;
+
+          populateIndustryFilters(industryRecords);
+          renderIndustryTable();
+        } catch (err) {
+          if (!silent) {
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">
+              <i class="bi bi-exclamation-octagon-fill me-1"></i> ${err.message}
+            </td></tr>`;
+          } else if (selectedWorkerDni) {
+            document.getElementById("detailIndustryBody").innerHTML = `
+              <tr>
+                <td colspan="6" class="text-center py-3 text-muted small">
+                  No se pudo conectar con SharePoint en este momento (${err.message}).
+                </td>
+              </tr>`;
+          }
+        } finally {
+          btnSync.disabled = false;
+          btnSync.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora`;
+          industryLoadingPromise = null;
         }
+      })();
 
-        if (data.warning) {
-          warnBox.textContent = `Aviso de sincronización: ${data.warning} (Mostrando última copia guardada).`;
-          warnBox.classList.remove("d-none");
-        }
-
-        industryRecords = (data.registros || []).map(r => ({
-          ...r,
-          _estado: calcularEstado(r.vi)
-        }));
-
-        industryLoaded = true;
-        statusEl.textContent = `Actualizado: ${data.actualizado} (${data.fuente}) • ${industryRecords.length} registros`;
-
-        populateIndustryFilters(industryRecords);
-        renderIndustryTable();
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">
-          <i class="bi bi-exclamation-octagon-fill me-1"></i> ${err.message}
-        </td></tr>`;
-      } finally {
-        btnSync.disabled = false;
-        btnSync.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora`;
-      }
+      return industryLoadingPromise;
     }
 
     function populateIndustryFilters(records) {
@@ -2021,14 +2162,20 @@ if (!isset($_SESSION['usuario_dni'])) {
     detailCourseSearchInput.addEventListener("input", () => {
       renderWorkerDetailCourses();
       const worker = workersList.find(w => w.dni === selectedWorkerDni);
-      if (worker) renderWorkerMissingCourses(worker);
+      if (worker) {
+        renderWorkerIndustryCourses(worker);
+        renderWorkerMissingCourses(worker);
+      }
     });
 
     btnClearDetailSearch.addEventListener("click", () => {
       detailCourseSearchInput.value = "";
       renderWorkerDetailCourses();
       const worker = workersList.find(w => w.dni === selectedWorkerDni);
-      if (worker) renderWorkerMissingCourses(worker);
+      if (worker) {
+        renderWorkerIndustryCourses(worker);
+        renderWorkerMissingCourses(worker);
+      }
     });
 
     btnClear.addEventListener("click", () => {
