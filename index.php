@@ -321,15 +321,19 @@ if (!isset($_SESSION['usuario_dni'])) {
                     <i class="bi bi-link-45deg matrix-icon"></i>
                     Polipastos
                   </th>
-                  <th class="text-center pe-3">
+                  <th class="text-center">
                     <i class="bi bi-person-badge-fill matrix-icon"></i>
                     Inducción Minera
+                  </th>
+                  <th class="text-center pe-3">
+                    <i class="bi bi-card-image matrix-icon"></i>
+                    Constancia
                   </th>
                 </tr>
               </thead>
               <tbody id="workersTableBody" class="matrix-tbody small bg-white">
                 <tr>
-                  <td colspan="11" class="text-center py-5 text-muted">
+                  <td colspan="12" class="text-center py-5 text-muted">
                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                     Cargando matriz de personal y EMO...
                   </td>
@@ -352,11 +356,17 @@ if (!isset($_SESSION['usuario_dni'])) {
             <i class="bi bi-arrow-left me-1"></i>Volver a la matriz de personal
           </button>
 
-          <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" id="switchDetailLatestOnly" checked>
-            <label class="form-check-label small fw-medium text-dark" for="switchDetailLatestOnly">
-              Ocultar cursos antiguos ya revalidados
-            </label>
+          <div class="d-flex align-items-center gap-3 flex-wrap">
+            <button type="button" class="btn btn-success btn-sm fw-semibold rounded-pill px-3 shadow-sm" onclick="generarConstanciaImagen(selectedWorkerDni)">
+              <i class="bi bi-card-image me-1"></i>Generar Constancia Alto Riesgo (PNG)
+            </button>
+
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="switchDetailLatestOnly" checked>
+              <label class="form-check-label small fw-medium text-dark" for="switchDetailLatestOnly">
+                Ocultar cursos antiguos ya revalidados
+              </label>
+            </div>
           </div>
         </div>
 
@@ -700,6 +710,33 @@ if (!isset($_SESSION['usuario_dni'])) {
     </div>
   </div>
 
+  <!-- Modal Constancia en Imagen (Alto Riesgo - Sin EMO) -->
+  <div class="modal fade" id="constanciaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header bg-dark text-white py-2 px-3">
+          <div class="d-flex align-items-center gap-2 text-truncate">
+            <i class="bi bi-card-image text-success fs-5"></i>
+            <h6 class="modal-title mb-0 text-truncate" id="constanciaModalTitle">Constancia de Capacitaciones de Alto Riesgo</h6>
+          </div>
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <a id="constanciaDownloadBtn" href="#" download="Constancia.png" class="btn btn-success btn-sm fw-semibold">
+              <i class="bi bi-download me-1"></i>Descargar Imagen (PNG)
+            </a>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+        </div>
+        <div class="modal-body p-3 bg-secondary bg-opacity-10 text-center">
+          <div id="constanciaSpinner" class="py-5 text-muted">
+            <div class="spinner-border text-primary mb-2" role="status"></div>
+            <div class="small">Generando imagen de constancia...</div>
+          </div>
+          <img id="constanciaPreviewImg" src="" alt="Constancia de Alto Riesgo" class="img-fluid rounded-3 shadow border d-none" style="max-height: 75vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
   <script>
     const BASE_URL = "https://systemsft.com/CERTIFICADOS%20ISEM/";
@@ -801,6 +838,306 @@ if (!isset($_SESSION['usuario_dni'])) {
       dlBtn.href = imgSrc;
       dlBtn.setAttribute("download", `${dni}_${nombre.replace(/\s+/g, "_")}`);
       showModalSafe("photoModal", imgSrc);
+    }
+
+    // =========================================================================
+    // GENERADOR DE CONSTANCIA EN IMAGEN (CAPACITACIONES DE ALTO RIESGO - SIN EMO)
+    // =========================================================================
+    function loadImageSafe(src) {
+      return new Promise(resolve => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    async function resolveWorkerPhotoForCanvas(dni) {
+      if (resolvedPhotoCache[dni] === null) return null;
+      if (resolvedPhotoCache[dni]) {
+        return await loadImageSafe(resolvedPhotoCache[dni]);
+      }
+      for (const ext of PHOTO_EXTENSIONS) {
+        const url = `${PHOTO_BASE_URL}${encodeURIComponent(dni)}.${ext}`;
+        const img = await loadImageSafe(url);
+        if (img) {
+          resolvedPhotoCache[dni] = url;
+          return img;
+        }
+      }
+      resolvedPhotoCache[dni] = null;
+      return null;
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    async function generarConstanciaImagen(dni) {
+      const worker = workersList.find(w => w.dni === dni);
+      if (!worker) return;
+
+      const previewImg = document.getElementById("constanciaPreviewImg");
+      const spinner = document.getElementById("constanciaSpinner");
+      const dlBtn = document.getElementById("constanciaDownloadBtn");
+
+      document.getElementById("constanciaModalTitle").textContent = `Constancia Alto Riesgo • ${worker.nombre}`;
+      previewImg.classList.add("d-none");
+      spinner.classList.remove("d-none");
+      showModalSafe("constanciaModal");
+
+      // Cargar logo y fotografía del trabajador en paralelo
+      const [logoImg, workerPhoto] = await Promise.all([
+        loadImageSafe("img/LOGO-2.png"),
+        resolveWorkerPhotoForCanvas(worker.dni)
+      ]);
+
+      // Listado estricto de las 9 capacitaciones de Alto Riesgo / Críticas (EXCLUYENDO EMO)
+      const cols = worker.matrixCols;
+      const highRiskItems = [
+        { label: "Inducción General de Seguridad y Salud", course: cols.induccionGeneral },
+        { label: "Aislamiento de Energía (LOTOTO)", course: cols.lototo },
+        { label: "Seguridad en Trabajos en Altura", course: cols.altura },
+        { label: "Seguridad en Espacios Confinados", course: cols.ec },
+        { label: "Seguridad en Trabajos en Caliente", course: cols.caliente },
+        { label: "Izaje de Cargas Autorizado", course: cols.izaje },
+        { label: "Seguridad con Tecles, Tirfor y Winches", course: cols.tecles },
+        { label: "Seguridad con Polipastos", course: cols.polipastos },
+        { label: "Inducción Minera / Anexo 4", course: cols.induccionMinera }
+      ];
+
+      const canvas = document.createElement("canvas");
+      const W = 920;
+      const H = 1140;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      // 1. Fondo general
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(0, 0, W, H);
+
+      // Marco exterior sutil
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(12, 12, W - 24, H - 24);
+
+      // 2. Cabecera Corporativa Azul Marino
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(12, 12, W - 24, 155);
+
+      // Franja roja institucional inferior en cabecera
+      ctx.fillStyle = "#b91c48";
+      ctx.fillRect(12, 162, W - 24, 7);
+
+      // Logo circular blanco
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(88, 88, 46, 0, Math.PI * 2);
+      ctx.fill();
+      if (logoImg) {
+        ctx.drawImage(logoImg, 48, 48, 80, 80);
+      }
+      ctx.restore();
+
+      // Textos de cabecera
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("MANTENIMIENTO Y SUPERVISIÓN S.A.", 155, 74);
+
+      ctx.fillStyle = "#93c5fd";
+      ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("CONSTANCIA DE CAPACITACIONES DE ALTO RIESGO (ISEM)", 155, 106);
+
+      const fechaEmisionHoy = new Date().toLocaleDateString("es-PE", {
+        day: "2-digit", month: "2-digit", year: "numeric"
+      });
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "14px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`Control de Habilitaciones • Fecha de consulta: ${fechaEmisionHoy}`, 155, 134);
+
+      // 3. Tarjeta de Datos del Trabajador
+      drawRoundedRect(ctx, 36, 192, W - 72, 148, 14);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Barra lateral azul en tarjeta trabajador
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(36, 206, 6, 120);
+
+      // Foto o avatar por defecto
+      ctx.save();
+      drawRoundedRect(ctx, 58, 208, 108, 116, 10);
+      ctx.clip();
+      if (workerPhoto) {
+        ctx.drawImage(workerPhoto, 58, 208, 108, 116);
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(58, 208, 108, 116);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 34px 'Segoe UI', Arial, sans-serif";
+        const iniciales = worker.nombre.split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("");
+        ctx.fillText(iniciales || "MYS", 82, 278);
+      }
+      ctx.restore();
+
+      // Nombre y datos del trabajador
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("TRABAJADOR EVALUADO", 186, 224);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 22px 'Segoe UI', Arial, sans-serif";
+      // Ajustar tamaño si el nombre es muy largo
+      const nombreMostrar = worker.nombre.length > 36 ? worker.nombre.slice(0, 36) + "..." : worker.nombre;
+      ctx.fillText(nombreMostrar, 186, 253);
+
+      // Badge DNI
+      drawRoundedRect(ctx, 186, 267, 175, 30, 6);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 15px Consolas, monospace";
+      ctx.fillText(`DNI: ${worker.dni}`, 200, 287);
+
+      // Badge Vigencia Tareo si existe
+      if (worker.vigencia === "SI") {
+        drawRoundedRect(ctx, 372, 267, 165, 30, 6);
+        ctx.fillStyle = "#dcfce7";
+        ctx.fill();
+        ctx.fillStyle = "#15803d";
+        ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText("PERSONAL VIGENTE", 387, 287);
+      }
+
+      // Cargo
+      ctx.fillStyle = "#475569";
+      ctx.font = "15px 'Segoe UI', Arial, sans-serif";
+      const cargoTexto = worker.cargo
+        ? `${worker.cargo}${worker.especialidad ? " • " + worker.especialidad : ""}`
+        : "Personal Operativo / Técnico";
+      ctx.fillText(cargoTexto.slice(0, 58), 186, 321);
+
+      // 4. Encabezado de la Tabla de Capacitaciones de Alto Riesgo
+      const tableTop = 365;
+      drawRoundedRect(ctx, 36, tableTop, W - 72, 44, 8);
+      ctx.fillStyle = "#f5dde4";
+      ctx.fill();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("CAPACITACIÓN DE ALTO RIESGO (ISEM)", 56, tableTop + 27);
+      ctx.fillText("VENCIMIENTO", 535, tableTop + 27);
+      ctx.fillText("ESTADO", 715, tableTop + 27);
+
+      // 5. Filas de las 9 capacitaciones
+      let rowY = tableTop + 54;
+      const rowH = 66;
+      let vigentesTotal = 0;
+
+      highRiskItems.forEach((item, index) => {
+        // Fondo alternado de fila
+        drawRoundedRect(ctx, 36, rowY, W - 72, rowH - 6, 8);
+        ctx.fillStyle = index % 2 === 0 ? "#ffffff" : "#f8fafc";
+        ctx.fill();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Número de orden
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(`${index + 1}.`, 52, rowY + 35);
+
+        // Nombre de la capacitación
+        ctx.fillStyle = item.course ? "#0f172a" : "#64748b";
+        ctx.font = item.course ? "bold 16px 'Segoe UI', Arial, sans-serif" : "15px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(item.label, 80, rowY + 35);
+
+        // Fecha de vencimiento y estado
+        let fechaText = "-";
+        let statusLabel = "NO REGISTRADO";
+        let pillBg = "#f1f5f9";
+        let pillText = "#64748b";
+
+        if (item.course) {
+          fechaText = formatMatrixDate(item.course.v || item.course.f, true);
+          const code = item.course._estado.code;
+          if (code === "VIGENTE") {
+            vigentesTotal++;
+            statusLabel = "VIGENTE";
+            pillBg = "#dcfce7";
+            pillText = "#15803d";
+          } else if (code === "POR_VENCER") {
+            vigentesTotal++;
+            statusLabel = `POR VENCER (${item.course._estado.dias}d)`;
+            pillBg = "#fef3c7";
+            pillText = "#b45309";
+          } else if (code === "VENCIDO") {
+            statusLabel = "VENCIDO";
+            pillBg = "#fee2e2";
+            pillText = "#b91c1c";
+          }
+        }
+
+        // Columna Vencimiento
+        ctx.fillStyle = item.course ? "#1e293b" : "#94a3b8";
+        ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(fechaText, 535, rowY + 35);
+
+        // Pill de Estado
+        drawRoundedRect(ctx, 685, rowY + 14, 180, 32, 16);
+        ctx.fillStyle = pillBg;
+        ctx.fill();
+
+        ctx.fillStyle = pillText;
+        ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(statusLabel, 775, rowY + 35);
+        ctx.textAlign = "left";
+
+        rowY += rowH;
+      });
+
+      // 6. Pie de Constancia con Resumen
+      const footerY = rowY + 14;
+      drawRoundedRect(ctx, 36, footerY, W - 72, 68, 10);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`RESUMEN: ${vigentesTotal} de ${highRiskItems.length} capacitaciones de alto riesgo vigentes`, 58, footerY + 30);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "13px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("Documento informativo generado desde el Portal de Capacitaciones M&S (No incluye EMO).", 58, footerY + 52);
+
+      // Exportar a PNG y mostrar en el modal
+      const dataUrl = canvas.toDataURL("image/png");
+      const safeName = worker.nombre.replace(/\s+/g, "_");
+      dlBtn.href = dataUrl;
+      dlBtn.setAttribute("download", `Constancia_AltoRiesgo_${worker.dni}_${safeName}.png`);
+
+      previewImg.src = dataUrl;
+      spinner.classList.add("d-none");
+      previewImg.classList.remove("d-none");
     }
 
     function normalizeText(str) {
@@ -1138,7 +1475,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       const filtered = workersList.filter(w => {
         if (onlyActiveTareo && w.vigencia !== "SI") return false;
 
-        // Filtro por capacitación seleccionada del catálogo
         if (selectedCourseFamily) {
           const courseMatch = w.latestCourses.find(c => c._family === selectedCourseFamily);
           if (!courseMatch) return false;
@@ -1165,7 +1501,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       if (filtered.length === 0) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="11" class="text-center py-5 text-muted">
+            <td colspan="12" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-3 d-block mb-2"></i>
               No se encontraron trabajadores con los filtros seleccionados.
             </td>
@@ -1187,7 +1523,14 @@ if (!isset($_SESSION['usuario_dni'])) {
             ${renderMatrixCourseCell(cols.izaje, true, false)}
             ${renderMatrixCourseCell(cols.tecles, true, false)}
             ${renderMatrixCourseCell(cols.polipastos, true, false)}
-            ${renderMatrixCourseCell(cols.induccionMinera, true, false, "pe-3")}
+            ${renderMatrixCourseCell(cols.induccionMinera, true, false)}
+            <td class="text-center pe-3">
+              <button type="button" class="btn btn-outline-success btn-sm py-0 px-2"
+                      onclick="event.stopPropagation(); generarConstanciaImagen('${w.dni}')"
+                      title="Generar Constancia de Alto Riesgo en Imagen">
+                <i class="bi bi-card-image"></i>
+              </button>
+            </td>
           </tr>
         `;
       }).join("");
@@ -1662,7 +2005,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       } catch (err) {
         workersTableBody.innerHTML = `
           <tr>
-            <td colspan="11" class="text-center py-4 text-danger">
+            <td colspan="12" class="text-center py-4 text-danger">
               <i class="bi bi-exclamation-octagon-fill me-1"></i> Error: ${err.message}
             </td>
           </tr>`;
