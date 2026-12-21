@@ -804,6 +804,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     let rawRecords = [];
     let personalMap = {};
+    let personalListaUnidad2Map = {};
     let emoMap = {};
     let workersList = [];
     let currentFilteredWorkers = [];
@@ -1184,6 +1185,50 @@ if (!isset($_SESSION['usuario_dni'])) {
         .toLowerCase();
     }
 
+    function normalizarDniJs(valor) {
+      const digits = (valor || "").toString().replace(/\D/g, "");
+      if (!digits) return "";
+      const padded = digits.padStart(8, "0");
+      return padded === "00000000" ? "" : padded;
+    }
+
+    function extraerMapaUnidad2DesdePersonalJson(jsonData) {
+      const mapa = {};
+      if (!jsonData) return mapa;
+
+      const procesarRegistro = (dniRaw, item) => {
+        const dni = normalizarDniJs(dniRaw || (item && (item.DNI || item.dni || item.d)));
+        if (!dni || !item || typeof item !== "object") return;
+
+        let u2 = "";
+        for (const [k, v] of Object.entries(item)) {
+          const kClean = normalizeText(k).replace(/[\s_]+/g, "");
+          if (kClean === "unidad2") {
+            u2 = (v || "").toString().trim().toUpperCase();
+            break;
+          }
+        }
+        if (u2) {
+          mapa[dni] = u2;
+        }
+      };
+
+      if (Array.isArray(jsonData)) {
+        jsonData.forEach(item => procesarRegistro(null, item));
+      } else if (typeof jsonData === "object") {
+        if (Array.isArray(jsonData.personal)) {
+          jsonData.personal.forEach(item => procesarRegistro(null, item));
+        }
+        if (jsonData.personal_map && typeof jsonData.personal_map === "object") {
+          Object.entries(jsonData.personal_map).forEach(([k, v]) => procesarRegistro(k, v));
+        }
+        if (!Array.isArray(jsonData.personal) && !jsonData.personal_map) {
+          Object.entries(jsonData).forEach(([k, v]) => procesarRegistro(k, v));
+        }
+      }
+      return mapa;
+    }
+
     function formatTitleCase(str) {
       if (!str) return "";
       return str
@@ -1445,8 +1490,9 @@ if (!isset($_SESSION['usuario_dni'])) {
       const totalCatalogCount = catalogFamilies.size;
 
       workersList = Array.from(byDni.values()).map(w => {
-        const p = personalMap[w.dni] || {};
-        const rawEmo = emoMap[w.dni] || null;
+        const dniNorm = normalizarDniJs(w.dni);
+        const p = personalMap[w.dni] || personalMap[dniNorm] || {};
+        const rawEmo = emoMap[w.dni] || emoMap[dniNorm] || null;
         const emoInfo = rawEmo
           ? { ...rawEmo, _estado: calcularEstado(rawEmo.vencIso) }
           : null;
@@ -1465,6 +1511,8 @@ if (!isset($_SESSION['usuario_dni'])) {
         missingCourses.sort((a, b) => a.label.localeCompare(b.label));
 
         const unidad2Val = (
+          personalListaUnidad2Map[dniNorm] ||
+          personalListaUnidad2Map[w.dni] ||
           p.unidad2 ||
           p.UNIDAD2 ||
           p.Unidad2 ||
@@ -2307,9 +2355,10 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     async function init() {
       try {
-        const [resIsem, resEmo] = await Promise.all([
+        const [resIsem, resEmo, resPersonalLista] = await Promise.all([
           fetch(`datos_protegidos.php?v=${Date.now()}`, { credentials: "same-origin" }),
-          fetch(`emo_data.php?v=${Date.now()}`, { credentials: "same-origin" }).catch(() => null)
+          fetch(`emo_data.php?v=${Date.now()}`, { credentials: "same-origin" }).catch(() => null),
+          fetch(`personal_lista.json?v=${Date.now()}`, { credentials: "same-origin" }).catch(() => null)
         ]);
 
         if (resIsem.status === 403 || resIsem.status === 401) {
@@ -2322,6 +2371,11 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (resEmo && resEmo.ok) {
           const emoJson = await resEmo.json();
           emoMap = emoJson.emo_map || {};
+        }
+
+        if (resPersonalLista && resPersonalLista.ok) {
+          const pListaJson = await resPersonalLista.json();
+          personalListaUnidad2Map = extraerMapaUnidad2DesdePersonalJson(pListaJson);
         }
 
         personalMap = data.personal_map || {};
