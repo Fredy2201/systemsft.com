@@ -14,6 +14,7 @@ if (!isset($_SESSION['usuario_dni'])) {
   <link rel="icon" type="image/png" href="img/LOGO-2.png">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     body { background-color: #f1f5f9; }
     .navbar-custom { background-color: #0f172a; }
@@ -210,30 +211,39 @@ if (!isset($_SESSION['usuario_dni'])) {
           </div>
         </div>
 
-        <!-- Panel de Búsqueda de Personal y Capacitación -->
+        <!-- Panel de Búsqueda de Personal, Unidad 2 y Capacitación -->
         <div class="card border-0 shadow-sm rounded-3 mb-4">
           <div class="card-body p-3 p-md-4">
             <div class="row g-3 align-items-end">
-              <div class="col-12 col-lg-4">
+              <div class="col-12 col-lg-3">
                 <label for="searchInput" class="form-label fw-semibold small text-secondary">
-                  Buscar Trabajador por DNI, Apellidos o Cargo
+                  Buscar por DNI, Apellidos o Cargo
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA, MECANICO..." autocomplete="off" />
+                  <input type="text" class="form-control" id="searchInput" placeholder="Ej. 80119625, ACOSTA..." autocomplete="off" />
                 </div>
               </div>
 
-              <div class="col-12 col-md-6 col-lg-3">
+              <div class="col-12 col-md-4 col-lg-2">
+                <label for="unidad2Filter" class="form-label fw-semibold small text-secondary">
+                  Filtrar por Unidad 2
+                </label>
+                <select class="form-select" id="unidad2Filter">
+                  <option value="">Todas las unidades</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4 col-lg-2">
                 <label for="courseCatalogFilter" class="form-label fw-semibold small text-secondary">
-                  Filtrar por Capacitación (ISEM)
+                  Capacitación (ISEM)
                 </label>
                 <select class="form-select" id="courseCatalogFilter">
                   <option value="">Todas las capacitaciones</option>
                 </select>
               </div>
 
-              <div class="col-12 col-md-6 col-lg-3">
+              <div class="col-12 col-md-4 col-lg-3">
                 <label for="workerStatusFilter" class="form-label fw-semibold small text-secondary">
                   Filtrar Personal por Situación
                 </label>
@@ -247,9 +257,12 @@ if (!isset($_SESSION['usuario_dni'])) {
                 </select>
               </div>
 
-              <div class="col-12 col-lg-2 d-grid">
-                <button class="btn btn-outline-secondary fw-semibold" id="btnClear" type="button">
+              <div class="col-12 col-lg-2 d-flex gap-2">
+                <button class="btn btn-outline-secondary fw-semibold flex-fill" id="btnClear" type="button" title="Limpiar filtros">
                   <i class="bi bi-eraser-fill me-1"></i>Limpiar
+                </button>
+                <button class="btn btn-success fw-semibold flex-fill" id="btnExportExcelIsem" type="button" onclick="descargarReporteExcelIsem()" title="Descargar reporte filtrado en Excel (.xlsx)">
+                  <i class="bi bi-file-earmark-excel-fill me-1"></i>Excel
                 </button>
               </div>
             </div>
@@ -393,6 +406,7 @@ if (!isset($_SESSION['usuario_dni'])) {
                   <div class="d-flex align-items-center gap-2 flex-wrap">
                     <h2 class="h4 fw-bold mb-0 text-dark" id="detailName">TRABAJADOR</h2>
                     <span class="badge bg-dark font-monospace fs-6" id="detailDni">DNI: -</span>
+                    <span id="detailUnidad2Badge"></span>
                     <span id="detailVigenciaBadge"></span>
                   </div>
                   <div class="text-secondary mt-1 fw-medium" id="detailJobInfo">-</div>
@@ -532,6 +546,9 @@ if (!isset($_SESSION['usuario_dni'])) {
               <i class="bi bi-upload me-1"></i>Subir .xlsx
               <input type="file" id="manualXlsxInput" accept=".xlsx" class="d-none">
             </label>
+            <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="descargarReporteExcelIndustry()" title="Descargar tabla filtrada en Excel (.xlsx)">
+              <i class="bi bi-file-earmark-excel-fill me-1"></i>Descargar Excel
+            </button>
           </div>
         </div>
       </div>
@@ -789,6 +806,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     let personalMap = {};
     let emoMap = {};
     let workersList = [];
+    let currentFilteredWorkers = [];
     let catalogFamilies = new Map();
     let selectedWorkerDni = null;
     let detailVisibleRecords = [];
@@ -798,10 +816,12 @@ if (!isset($_SESSION['usuario_dni'])) {
     let industryLoaded = false;
     let industryLoadingPromise = null;
     let industryRecords = [];
+    let currentFilteredIndustry = [];
 
     const directoryView = document.getElementById("directoryView");
     const workerDetailView = document.getElementById("workerDetailView");
     const searchInput = document.getElementById("searchInput");
+    const unidad2Filter = document.getElementById("unidad2Filter");
     const courseCatalogFilter = document.getElementById("courseCatalogFilter");
     const workerStatusFilter = document.getElementById("workerStatusFilter");
     const switchActiveWorkers = document.getElementById("switchActiveWorkers");
@@ -1353,6 +1373,27 @@ if (!isset($_SESSION['usuario_dni'])) {
       return `<td class="text-center matrix-cell-date ${extraClass}">${dateText}${renderDotByEstado(course._estado)}</td>`;
     }
 
+    function populateUnidad2FilterDropdown() {
+      unidad2Filter.innerHTML = `<option value="">Todas las unidades</option>`;
+      const unidades = [...new Set(
+        workersList.map(w => w.unidad2).filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b));
+
+      unidades.forEach(u => {
+        const opt = document.createElement("option");
+        opt.value = u;
+        opt.textContent = u;
+        unidad2Filter.appendChild(opt);
+      });
+
+      if (workersList.some(w => !w.unidad2)) {
+        const optSin = document.createElement("option");
+        optSin.value = "__SIN_UNIDAD2__";
+        optSin.textContent = "SIN UNIDAD 2";
+        unidad2Filter.appendChild(optSin);
+      }
+    }
+
     function populateCatalogFilterDropdown() {
       courseCatalogFilter.innerHTML = `<option value="">Todas las capacitaciones</option>`;
       const sortedCatalog = Array.from(catalogFamilies.values()).sort((a, b) =>
@@ -1423,9 +1464,18 @@ if (!isset($_SESSION['usuario_dni'])) {
         });
         missingCourses.sort((a, b) => a.label.localeCompare(b.label));
 
+        const unidad2Val = (
+          p.unidad2 ||
+          p.UNIDAD2 ||
+          p.Unidad2 ||
+          p.unidad_2 ||
+          ""
+        ).toString().trim().toUpperCase();
+
         return {
           ...w,
           emo: emoInfo,
+          unidad2: unidad2Val,
           cargo: p.cargo || "",
           especialidad: p.especialidad || "",
           linea: p.linea || "",
@@ -1452,6 +1502,8 @@ if (!isset($_SESSION['usuario_dni'])) {
           }
         };
       }).sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+      populateUnidad2FilterDropdown();
 
       const emoCount = Object.keys(emoMap).length;
       document.getElementById("catalogInfoNote").textContent =
@@ -1481,12 +1533,21 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     function renderWorkersDirectory() {
       const query = normalizeText(searchInput.value.trim());
+      const selectedUnidad2 = unidad2Filter.value;
       const selectedCourseFamily = courseCatalogFilter.value;
       const statusMode = workerStatusFilter.value;
       const onlyActiveTareo = switchActiveWorkers.checked;
 
       const filtered = workersList.filter(w => {
         if (onlyActiveTareo && w.vigencia !== "SI") return false;
+
+        if (selectedUnidad2) {
+          if (selectedUnidad2 === "__SIN_UNIDAD2__") {
+            if (w.unidad2) return false;
+          } else if (w.unidad2 !== selectedUnidad2) {
+            return false;
+          }
+        }
 
         if (selectedCourseFamily) {
           const courseMatch = w.latestCourses.find(c => c._family === selectedCourseFamily);
@@ -1505,9 +1566,11 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (!query) return true;
         return w.dni.includes(query) ||
                normalizeText(w.nombre).includes(query) ||
-               normalizeText(w.cargo).includes(query);
+               normalizeText(w.cargo).includes(query) ||
+               normalizeText(w.unidad2).includes(query);
       });
 
+      currentFilteredWorkers = filtered;
       updateDirectoryKPIs(filtered);
       document.getElementById("statFilteredWorkers").textContent = filtered.length.toLocaleString("es-PE");
 
@@ -1524,8 +1587,9 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       workersTableBody.innerHTML = filtered.map(w => {
         const cols = w.matrixCols;
+        const tooltipUnidad = w.unidad2 ? ` • Unidad 2: ${w.unidad2}` : "";
         return `
-          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni} • Clic para abrir ficha consolidada y PDFs">
+          <tr class="worker-row" onclick="abrirPerfilTrabajador('${w.dni}')" title="DNI: ${w.dni}${tooltipUnidad} • Clic para abrir ficha consolidada y PDFs">
             <td class="ps-3 fw-medium text-dark text-nowrap">${formatTitleCase(w.nombre)}</td>
             ${renderMatrixEmoCell(w.emo)}
             ${renderMatrixCourseCell(cols.induccionGeneral, true, false)}
@@ -1547,6 +1611,136 @@ if (!isset($_SESSION['usuario_dni'])) {
           </tr>
         `;
       }).join("");
+    }
+
+    // =========================================================================
+    // DESCARGA DE REPORTE EN EXCEL (.XLSX)
+    // =========================================================================
+    function formatExcelCourseCell(course) {
+      if (!course) return "-";
+      const fecha = formatMatrixDate(course.v || course.f, true);
+      const code = course._estado ? course._estado.code : "";
+      if (code === "VENCIDO") return `${fecha} (VENCIDO)`;
+      if (code === "POR_VENCER") return `${fecha} (POR VENCER)`;
+      return fecha;
+    }
+
+    function descargarReporteExcelIsem() {
+      if (typeof XLSX === "undefined") {
+        alert("No se pudo cargar la librería de Excel. Verifica tu conexión a internet.");
+        return;
+      }
+      if (!currentFilteredWorkers || currentFilteredWorkers.length === 0) {
+        alert("No hay trabajadores visibles para exportar con los filtros actuales.");
+        return;
+      }
+
+      const rows = currentFilteredWorkers.map((w, index) => {
+        const cols = w.matrixCols;
+        return {
+          "N°": index + 1,
+          "DNI": w.dni,
+          "APELLIDOS Y NOMBRES": w.nombre,
+          "UNIDAD 2": w.unidad2 || "SIN UNIDAD2",
+          "CARGO": w.cargo || "-",
+          "ESPECIALIDAD": w.especialidad || "-",
+          "VIGENCIA TAREO": w.vigencia || "-",
+          "EMO VENCIMIENTO": w.emo ? w.emo.venc : "-",
+          "EMO ESTADO": w.emo ? w.emo._estado.label : "-",
+          "INDUCCIÓN GENERAL": formatExcelCourseCell(cols.induccionGeneral),
+          "LOTOTO": formatExcelCourseCell(cols.lototo),
+          "ALTURA": formatExcelCourseCell(cols.altura),
+          "ESPACIOS CONFINADOS": formatExcelCourseCell(cols.ec),
+          "TRABAJOS EN CALIENTE": formatExcelCourseCell(cols.caliente),
+          "IZAJE": formatExcelCourseCell(cols.izaje),
+          "TECLES": formatExcelCourseCell(cols.tecles),
+          "POLIPASTOS": formatExcelCourseCell(cols.polipastos),
+          "INDUCCIÓN MINERA": formatExcelCourseCell(cols.induccionMinera),
+          "CURSOS VIGENTES": w.vigentesCount,
+          "CURSOS POR VENCER": w.porVencerCount,
+          "CURSOS VENCIDOS": w.vencidosCount
+        };
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = [
+        { wch: 5 },  // N°
+        { wch: 11 }, // DNI
+        { wch: 36 }, // Nombre
+        { wch: 26 }, // Unidad 2
+        { wch: 26 }, // Cargo
+        { wch: 20 }, // Especialidad
+        { wch: 15 }, // Vigencia
+        { wch: 16 }, // EMO Venc
+        { wch: 18 }, // EMO Estado
+        { wch: 22 }, // Ind. General
+        { wch: 22 }, // LOTOTO
+        { wch: 22 }, // Altura
+        { wch: 22 }, // E. Confin
+        { wch: 22 }, // Caliente
+        { wch: 22 }, // Izaje
+        { wch: 22 }, // Tecles
+        { wch: 22 }, // Polipastos
+        { wch: 22 }, // Ind. Minera
+        { wch: 16 }, // Vigentes
+        { wch: 18 }, // Por Vencer
+        { wch: 16 }  // Vencidos
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, "Matriz_Capacitaciones");
+
+      const hoy = new Date();
+      const fechaTag = `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, "0")}${String(hoy.getDate()).padStart(2, "0")}`;
+      const unidadTag = unidad2Filter.value
+        ? "_" + unidad2Filter.value.replace(/[^A-Za-z0-9_-]+/g, "_")
+        : "";
+
+      XLSX.writeFile(wb, `Reporte_Capacitaciones_MYS${unidadTag}_${fechaTag}.xlsx`);
+    }
+
+    function descargarReporteExcelIndustry() {
+      if (typeof XLSX === "undefined") {
+        alert("No se pudo cargar la librería de Excel. Verifica tu conexión a internet.");
+        return;
+      }
+      if (!currentFilteredIndustry || currentFilteredIndustry.length === 0) {
+        alert("No hay registros visibles para exportar.");
+        return;
+      }
+
+      const rows = currentFilteredIndustry.map((r, idx) => ({
+        "N°": idx + 1,
+        "DNI": r.d,
+        "APELLIDOS Y NOMBRES": r.n,
+        "TIPO CAPACITACIÓN": r.t,
+        "OBS. ISEM": r.isem || "-",
+        "EMPRESA CERTIFICADORA": r.empresa || "-",
+        "FECHA EMISIÓN": r.f || "-",
+        "FECHA VENCIMIENTO": r.v || "-",
+        "ESTADO": r._estado ? r._estado.label : "-",
+        "CONDICIÓN EXCEL": r.estado_excel || "-"
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = [
+        { wch: 5 },
+        { wch: 11 },
+        { wch: 36 },
+        { wch: 34 },
+        { wch: 18 },
+        { wch: 26 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 15 }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, "Industry_Admin");
+      const hoy = new Date();
+      const fechaTag = `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, "0")}${String(hoy.getDate()).padStart(2, "0")}`;
+      XLSX.writeFile(wb, `Reporte_Industry_Admin_MYS_${fechaTag}.xlsx`);
     }
 
     function getWorkerIndustryCourses(dni) {
@@ -1677,6 +1871,11 @@ if (!isset($_SESSION['usuario_dni'])) {
       document.getElementById("detailName").textContent = worker.nombre;
       document.getElementById("detailDni").textContent = `DNI: ${worker.dni}`;
 
+      const u2Badge = document.getElementById("detailUnidad2Badge");
+      u2Badge.innerHTML = worker.unidad2
+        ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">${worker.unidad2}</span>`
+        : "";
+
       const photoEl = document.getElementById("detailPhoto");
       const fallbackEl = document.getElementById("detailPhotoFallback");
       if (resolvedPhotoCache[dni] === null) {
@@ -1720,7 +1919,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       renderWorkerIndustryCourses(worker);
       renderWorkerMissingCourses(worker);
 
-      // Si aún no se cargó SharePoint Industry, cargarlo en segundo plano para completar la ficha consolidada
       if (!industryLoaded) {
         document.getElementById("detailIndustryBody").innerHTML = `
           <tr>
@@ -2040,6 +2238,7 @@ if (!isset($_SESSION['usuario_dni'])) {
         return r.d.includes(query) || normalizeText(r.n).includes(query);
       });
 
+      currentFilteredIndustry = filtered;
       document.getElementById("indStatFiltered").textContent = filtered.length.toLocaleString("es-PE");
       const tbody = document.getElementById("indTableBody");
 
@@ -2154,6 +2353,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     }
 
     searchInput.addEventListener("input", renderWorkersDirectory);
+    unidad2Filter.addEventListener("change", renderWorkersDirectory);
     courseCatalogFilter.addEventListener("change", renderWorkersDirectory);
     workerStatusFilter.addEventListener("change", renderWorkersDirectory);
     switchActiveWorkers.addEventListener("change", renderWorkersDirectory);
@@ -2180,6 +2380,7 @@ if (!isset($_SESSION['usuario_dni'])) {
 
     btnClear.addEventListener("click", () => {
       searchInput.value = "";
+      unidad2Filter.value = "";
       courseCatalogFilter.value = "";
       workerStatusFilter.value = "";
       switchActiveWorkers.checked = false;
