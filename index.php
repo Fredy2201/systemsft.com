@@ -32,7 +32,7 @@ if (!isset($_SESSION['usuario_dni'])) {
       color: #1e293b;
     }
 
-    /* Layout con Sidebar Corporativo */
+    /* Layout con Sidebar Corporativo Colapsable */
     .app-shell {
       display: flex;
       min-height: 100vh;
@@ -50,25 +50,53 @@ if (!isset($_SESSION['usuario_dni'])) {
       height: 100vh;
       z-index: 1030;
       box-shadow: 4px 0 20px rgba(0, 0, 0, 0.08);
+      transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow-x: hidden;
     }
 
     .sidebar-brand {
-      padding: 1.5rem 1.25rem 1.25rem;
+      padding: 1.35rem 1.1rem 1.15rem;
       text-align: center;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      transition: padding 0.24s ease;
+    }
+
+    .btn-sidebar-collapse {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn-sidebar-collapse:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
     }
 
     .sidebar-logo-wrap {
-      width: 66px;
-      height: 66px;
+      width: 64px;
+      height: 64px;
       background-color: #ffffff;
       border-radius: 50%;
       padding: 6px;
-      margin: 0 auto 0.75rem;
+      margin: 0 auto 0.7rem;
       display: flex;
       align-items: center;
       justify-content: center;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: all 0.24s ease;
     }
 
     .sidebar-logo-wrap img {
@@ -78,7 +106,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     }
 
     .sidebar-nav {
-      padding: 1.25rem 0.85rem;
+      padding: 1.15rem 0.8rem;
       display: flex;
       flex-direction: column;
       gap: 0.45rem;
@@ -90,15 +118,16 @@ if (!isset($_SESSION['usuario_dni'])) {
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.88rem;
-      padding: 0.72rem 0.95rem;
+      padding: 0.72rem 0.9rem;
       text-align: left;
       display: flex;
       align-items: center;
       gap: 0.65rem;
       transition: all 0.18s ease;
       background: transparent;
-      color: rgba(255, 255, 255, 0.75);
+      color: rgba(255, 255, 255, 0.78);
       width: 100%;
+      white-space: nowrap;
     }
 
     .nav-module-btn:hover {
@@ -113,7 +142,7 @@ if (!isset($_SESSION['usuario_dni'])) {
     }
 
     .sidebar-footer {
-      padding: 1rem;
+      padding: 0.9rem;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       background-color: rgba(0, 0, 0, 0.15);
     }
@@ -122,8 +151,72 @@ if (!isset($_SESSION['usuario_dni'])) {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 10px;
-      padding: 0.7rem 0.8rem;
-      margin-bottom: 0.65rem;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+
+    /* Estado Contraído / Oculto en Escritorio */
+    @media (min-width: 992px) {
+      .app-shell.sidebar-collapsed .app-sidebar {
+        width: 72px;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-brand {
+        padding: 1rem 0.5rem 0.85rem;
+      }
+
+      .app-shell.sidebar-collapsed .btn-sidebar-collapse {
+        position: static;
+        margin: 0 auto 0.65rem;
+        width: 36px;
+        height: 32px;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-logo-wrap {
+        width: 42px;
+        height: 42px;
+        padding: 4px;
+        margin-bottom: 0;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-brand-text,
+      .app-shell.sidebar-collapsed .nav-btn-label,
+      .app-shell.sidebar-collapsed .user-details-text,
+      .app-shell.sidebar-collapsed .logout-label {
+        display: none !important;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-nav {
+        padding: 1rem 0.55rem;
+        align-items: center;
+      }
+
+      .app-shell.sidebar-collapsed .nav-module-btn {
+        justify-content: center;
+        padding: 0.72rem 0;
+        width: 48px;
+        height: 46px;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-footer {
+        padding: 0.75rem 0.55rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .app-shell.sidebar-collapsed .user-box {
+        padding: 0.55rem;
+        width: 48px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .app-shell.sidebar-collapsed .btn-logout-sidebar {
+        width: 48px !important;
+        padding-left: 0;
+        padding-right: 0;
+      }
     }
 
     .app-main {
@@ -424,6 +517,7 @@ if (!isset($_SESSION['usuario_dni'])) {
         height: auto;
         position: relative;
       }
+      .btn-sidebar-collapse { display: none; }
       .sidebar-brand {
         display: flex;
         align-items: center;
@@ -456,43 +550,47 @@ if (!isset($_SESSION['usuario_dni'])) {
 </head>
 <body>
 
-<div class="app-shell">
-  <!-- SIDEBAR CORPORATIVO VERDE M&S -->
-  <aside class="app-sidebar">
+<div class="app-shell" id="appShell">
+  <!-- SIDEBAR CORPORATIVO VERDE M&S (COLAPSABLE) -->
+  <aside class="app-sidebar" id="appSidebar">
     <div class="sidebar-brand">
+      <button type="button" class="btn-sidebar-collapse" id="btnToggleSidebar" onclick="toggleSidebar()" title="Ocultar / contraer menú lateral">
+        <i class="bi bi-layout-sidebar-inset" id="sidebarToggleIcon"></i>
+      </button>
+
       <div class="sidebar-logo-wrap">
         <img src="img/LOGO-2.png" alt="Logo M&S">
       </div>
-      <div>
+      <div class="sidebar-brand-text">
         <div class="fw-bold fs-6 lh-sm">Portal Capacitaciones</div>
         <small class="text-white-50 d-block" style="font-size: 0.72rem;">Mantenimiento y Supervisión S.A.</small>
       </div>
     </div>
 
     <nav class="sidebar-nav">
-      <button type="button" class="nav-module-btn active" id="navBtnIsem" onclick="switchModule('isem'); volverAlListado();">
+      <button type="button" class="nav-module-btn active" id="navBtnIsem" onclick="switchModule('isem'); volverAlListado();" title="Certificados ISEM">
         <i class="bi bi-shield-check fs-5"></i>
-        <span>Certificados ISEM</span>
+        <span class="nav-btn-label">Certificados ISEM</span>
       </button>
-      <button type="button" class="nav-module-btn" id="navBtnIndustry" onclick="switchModule('industry')">
+      <button type="button" class="nav-module-btn" id="navBtnIndustry" onclick="switchModule('industry')" title="Capacitaciones Industry / Admin">
         <i class="bi bi-award fs-5"></i>
-        <span>Capacitaciones Industry / Admin</span>
+        <span class="nav-btn-label">Capacitaciones Industry / Admin</span>
       </button>
     </nav>
 
     <div class="sidebar-footer">
-      <div class="user-box">
-        <div class="d-flex align-items-center gap-2 text-white small fw-semibold">
+      <div class="user-box" title="<?= htmlspecialchars($_SESSION['nombre']) ?>">
+        <div class="d-flex align-items-center justify-content-center justify-content-lg-start gap-2 text-white small fw-semibold">
           <i class="bi bi-person-circle text-success-emphasis bg-white rounded-circle px-1"></i>
-          <span class="text-truncate"><?= htmlspecialchars($_SESSION['nombre']) ?></span>
+          <span class="text-truncate user-details-text"><?= htmlspecialchars($_SESSION['nombre']) ?></span>
         </div>
-        <div class="text-white-50 mt-1" style="font-size: 0.7rem;" id="badgeUpdate">
+        <div class="text-white-50 mt-1 user-details-text" style="font-size: 0.7rem;" id="badgeUpdate">
           <i class="bi bi-clock-history me-1"></i>Actualizado: Cargando...
         </div>
       </div>
 
-      <a href="logout.php" class="btn btn-outline-light btn-sm w-100 fw-semibold rounded-3 py-2" style="border-color: rgba(255,255,255,0.25);">
-        <i class="bi bi-box-arrow-right me-1"></i>Salir
+      <a href="logout.php" class="btn btn-outline-light btn-sm w-100 fw-semibold rounded-3 py-2 btn-logout-sidebar" style="border-color: rgba(255,255,255,0.25);" title="Salir">
+        <i class="bi bi-box-arrow-right"></i><span class="logout-label ms-1">Salir</span>
       </a>
     </div>
   </aside>
@@ -507,9 +605,14 @@ if (!isset($_SESSION['usuario_dni'])) {
 
       <!-- Cabecera Ejecutiva -->
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <div>
-          <h1 class="h4 fw-bold text-dark mb-0">Panel de Control de Capacitaciones y Habilitaciones</h1>
-          <small class="text-muted">M&S • Control de Habilitaciones de Personal</small>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-white bg-white border shadow-sm d-none d-lg-inline-flex align-items-center justify-content-center" id="btnHeaderToggleSidebar" onclick="toggleSidebar()" title="Mostrar / ocultar menú lateral">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h1 class="h4 fw-bold text-dark mb-0">Panel de Control de Capacitaciones y Habilitaciones</h1>
+            <small class="text-muted">M&S • Control de Habilitaciones de Personal</small>
+          </div>
         </div>
 
         <div class="d-flex align-items-center gap-2">
@@ -931,6 +1034,9 @@ if (!isset($_SESSION['usuario_dni'])) {
       <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
         <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
           <div class="d-flex align-items-center gap-3">
+            <button type="button" class="btn btn-white bg-white border shadow-sm d-none d-lg-inline-flex align-items-center justify-content-center" onclick="toggleSidebar()" title="Mostrar / ocultar menú lateral">
+              <i class="bi bi-list fs-5"></i>
+            </button>
             <div class="bg-info bg-opacity-10 text-info-emphasis rounded-3 p-2 px-3">
               <i class="bi bi-cloud-arrow-down-fill fs-4"></i>
             </div>
@@ -1242,9 +1348,8 @@ if (!isset($_SESSION['usuario_dni'])) {
   let currentModalIndex = -1;
   const resolvedPhotoCache = {};
 
-  // Estado de ordenamiento y filtros por columna en la matriz
-  let matrixSort = { col: "nombre", dir: "asc" }; // dir: 'asc' | 'desc'
-  let matrixColFilters = {}; // { altura: 'VIGENTE', emo: 'VENCIDO', ... }
+  let matrixSort = { col: "nombre", dir: "asc" };
+  let matrixColFilters = {};
   let activePopoverCol = null;
 
   let industryLoaded = false;
@@ -1265,6 +1370,40 @@ if (!isset($_SESSION['usuario_dni'])) {
   const btnClear = document.getElementById("btnClear");
   const workersTableBody = document.getElementById("workersTableBody");
   const columnPopoverMenu = document.getElementById("columnPopoverMenu");
+
+  // =========================================================================
+  // MOSTRAR / OCULTAR SIDEBAR LATERAL
+  // =========================================================================
+  function applySidebarState(isCollapsed) {
+    const shell = document.getElementById("appShell");
+    const icon = document.getElementById("sidebarToggleIcon");
+    const btn = document.getElementById("btnToggleSidebar");
+
+    shell.classList.toggle("sidebar-collapsed", isCollapsed);
+    if (icon) {
+      icon.className = isCollapsed ? "bi bi-layout-sidebar" : "bi bi-layout-sidebar-inset";
+    }
+    if (btn) {
+      btn.title = isCollapsed ? "Expandir menú lateral" : "Ocultar / contraer menú lateral";
+    }
+  }
+
+  function toggleSidebar() {
+    const shell = document.getElementById("appShell");
+    const nextState = !shell.classList.contains("sidebar-collapsed");
+    applySidebarState(nextState);
+    try {
+      localStorage.setItem("mys_sidebar_collapsed", nextState ? "1" : "0");
+    } catch (e) {}
+  }
+
+  (function restoreSidebarPreference() {
+    try {
+      if (localStorage.getItem("mys_sidebar_collapsed") === "1") {
+        applySidebarState(true);
+      }
+    } catch (e) {}
+  })();
 
   function switchModule(moduleName) {
     const modIsem = document.getElementById("moduleIsem");
@@ -2237,7 +2376,6 @@ if (!isset($_SESSION['usuario_dni'])) {
         if (statusMode === "HAS_MISSING" && w.missingCourses.length === 0) return false;
       }
 
-      // Filtros activos por columna de la matriz
       for (const [colKey, requiredStatus] of Object.entries(matrixColFilters)) {
         const workerColStatus = getWorkerColStateCode(w, colKey);
         if (workerColStatus !== requiredStatus) return false;
@@ -2250,7 +2388,6 @@ if (!isset($_SESSION['usuario_dni'])) {
              normalizeText(w.unidad2).includes(query);
     });
 
-    // Ordenamiento dinámico según la columna seleccionada
     filtered.sort((a, b) => {
       if (matrixSort.col === "nombre") {
         const cmp = a.nombre.localeCompare(b.nombre);
@@ -2260,7 +2397,6 @@ if (!isset($_SESSION['usuario_dni'])) {
       const tsA = getWorkerColTimestamp(a, matrixSort.col);
       const tsB = getWorkerColTimestamp(b, matrixSort.col);
 
-      // Siempre enviar registros vacíos ('-') al final
       if (tsA === null && tsB === null) return a.nombre.localeCompare(b.nombre);
       if (tsA === null) return 1;
       if (tsB === null) return -1;
@@ -2367,27 +2503,27 @@ if (!isset($_SESSION['usuario_dni'])) {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     ws["!cols"] = [
-      { wch: 5 },  // N°
-      { wch: 11 }, // DNI
-      { wch: 36 }, // Nombre
-      { wch: 26 }, // Unidad 2
-      { wch: 26 }, // Cargo
-      { wch: 20 }, // Especialidad
-      { wch: 15 }, // Vigencia
-      { wch: 16 }, // EMO Venc
-      { wch: 18 }, // EMO Estado
-      { wch: 22 }, // Ind. General
-      { wch: 22 }, // LOTOTO
-      { wch: 22 }, // Altura
-      { wch: 22 }, // E. Confin
-      { wch: 22 }, // Caliente
-      { wch: 22 }, // Izaje
-      { wch: 22 }, // Tecles
-      { wch: 22 }, // Polipastos
-      { wch: 22 }, // Ind. Minera
-      { wch: 16 }, // Vigentes
-      { wch: 18 }, // Por Vencer
-      { wch: 16 }  // Vencidos
+      { wch: 5 },
+      { wch: 11 },
+      { wch: 36 },
+      { wch: 26 },
+      { wch: 26 },
+      { wch: 20 },
+      { wch: 15 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 16 }
     ];
 
     XLSX.utils.book_append_sheet(wb, ws, "Matriz_Capacitaciones");
